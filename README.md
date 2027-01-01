@@ -98,6 +98,17 @@ The weights are saved as `models/large_best.pt` in the training notebook's outpu
 
 It was also tried on a drive from a second dataset, [Argoverse 2](https://www.argoverse.org/), without retraining: 97.7% of the cells it called road were inside the street map's drivable area. It was weaker around America's yellow center lines. Details: [docs/RESULTS.md](docs/RESULTS.md).
 
+[![Camera, network labels and costmap on a Pittsburgh street. Click for the video.](docs/demo_argoverse.jpg)](docs/demo_argoverse.mp4)
+
+*Click for the 16-second video, recorded live with the threaded replay (not the ROS 2 node). In this run the 95th percentile map age was 193 ms and 5 of 157 frames were dropped. Data (c) 2021 Argo AI, LLC ([Argoverse 2](https://www.argoverse.org/)), modified. Video and picture: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).*
+
+To make it, follow the Argoverse steps in [ros2/README.md](ros2/README.md) up to the download (ROS is not needed), then:
+
+```bash
+.venv/bin/pip install pyarrow pyyaml
+.venv/bin/python tools/make_demo.py --argoverse data/argoverse --checkpoint large_best.pt --out outputs/demo_argoverse.mp4
+```
+
 ## Folders
 
 | Folder | What is in it |
@@ -113,10 +124,12 @@ It was also tried on a drive from a second dataset, [Argoverse 2](https://www.ar
 ## Limits
 
 - It has run on recorded drives only, never on a vehicle. The timing is soft real-time: deadlines are measured, not guaranteed.
-- One front camera, German roads only, and one 20-second drive for the live test.
+- One front camera, trained on German roads only. The live timings above come from one 20-second drive.
 - The car's position comes from speed and turn rate, so it drifts over long drives.
 - Static obstacles are the weakest map class (68.9% IoU, against 76.0% for the U-Net).
 
 ## Credit
 
-Data: [Audi A2D2](https://a2d2-dataset.github.io/), [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/). No dataset files are included here. The map in `docs/demo.gif` was computed from its recordings.
+Data: [Audi A2D2](https://a2d2-dataset.github.io/), [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/). No A2D2 files are included here. The map in `docs/demo.gif` was computed from its recordings.
+
+Second dataset: [Argoverse 2](https://www.argoverse.org/), (c) 2021 Argo AI, LLC, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). `docs/demo_argoverse.mp4` and `docs/demo_argoverse.jpg` show its camera images with labels and a map added, so they are shared under the same license, for non-commercial use.

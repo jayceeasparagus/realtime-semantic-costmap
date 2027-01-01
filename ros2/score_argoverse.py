@@ -6,11 +6,15 @@ no cars or poles, so obstacles are only counted, not scored.
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
-from make_argoverse_bag import start_position
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
+from tools.load_argoverse import start_position  # noqa: E402
 
 COLORS = {-1: (32, 34, 38), 0: (60, 160, 90), 87: (235, 160, 60), 100: (205, 60, 60)}  # RGB
 

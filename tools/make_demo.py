@@ -6,6 +6,9 @@ moment, which means delays and dropped frames are real.
 
 Output with A2D2 images is a changed copy of them (CC BY-ND 4.0): keep it private
 unless you have checked that you may share it. --map-only leaves the images out.
+--argoverse uses a recording from tools/get_argoverse.py instead. Its license (CC
+BY-NC-SA 4.0) allows sharing the video non-commercially, with credit, under the
+same license.
 A .gif output shows every third frame at a smaller size, still at real speed.
 """
 
@@ -22,7 +25,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
 from costmap.live import run_live  # noqa: E402
-from costmap.mapping import LETHAL, Grid  # noqa: E402
+from costmap.mapping import LETHAL, Grid, MapSettings  # noqa: E402
 from costmap.models import MODELS  # noqa: E402
 from costmap.pipeline import Camera, Pipeline  # noqa: E402
 from tools.run_live import load_drive  # noqa: E402
@@ -83,9 +86,10 @@ class GifWriter:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--drive", type=Path, required=True)
-    parser.add_argument("--poses", type=Path, required=True)
-    parser.add_argument("--calibration", type=Path, required=True)
+    parser.add_argument("--drive", type=Path)
+    parser.add_argument("--poses", type=Path)
+    parser.add_argument("--calibration", type=Path)
+    parser.add_argument("--argoverse", type=Path, help="use instead of the three options above")
     parser.add_argument("--model", choices=MODELS, default="large")
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--frames", type=int, default=600)
@@ -93,18 +97,27 @@ def main():
     parser.add_argument("--map-only", action="store_true")
     parser.add_argument("--out", type=Path, default=ROOT / "outputs/demo.mp4")
     args = parser.parse_args()
+    if not args.argoverse and not (args.drive and args.poses and args.calibration):
+        parser.error("give --argoverse, or all of --drive, --poses and --calibration")
 
     torch.set_num_threads(args.threads)
-    camera = Camera.from_a2d2(json.loads(args.calibration.read_text())["cameras"]["front_center"])
     model = MODELS[args.model]()
     model.load_state_dict(torch.load(args.checkpoint, map_location="cpu", weights_only=True)["weights"])
-    frames = load_drive(args.drive, args.poses, args.frames)
-    grid = Grid(-50, 150, -100, 100)
-    pipeline = Pipeline(model, camera, grid)
+    if args.argoverse:
+        from tools.load_argoverse import load_argoverse
+
+        frames, camera, grid, settings = load_argoverse(args.argoverse)
+        frames = frames[:args.frames]
+        source, credit = "Argoverse 2", "Data (c) 2021 Argo AI, LLC (Argoverse 2). Changed. Video: CC BY-NC-SA 4.0"
+    else:
+        camera = Camera.from_a2d2(json.loads(args.calibration.read_text())["cameras"]["front_center"])
+        frames, grid, settings = load_drive(args.drive, args.poses, args.frames), Grid(-50, 150, -100, 100), MapSettings()
+        source, credit = "A2D2", "Made from Audi A2D2 data (CC BY-ND 4.0)"
+    pipeline = Pipeline(model, camera, grid, settings)
     for frame in frames[:10]:
         pipeline.process(frame.image, frame.points, frame.pose, frame.timestamp)
 
-    pipeline, updates = Pipeline(model, camera, grid), []
+    pipeline, updates = Pipeline(model, camera, grid, settings), []
     report = run_live(pipeline, frames, on_map=lambda frame, costs: updates.append((frame, costs)))
     first = frames[0].timestamp
     # When each map was finished, in seconds since the replay began.
@@ -114,7 +127,9 @@ def main():
 
     size = (SIDE_PIXELS, SIDE_PIXELS) if args.map_only else (SIDE_PIXELS + 576, SIDE_PIXELS)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    rate = (len(frames) - 1) / (frames[-1].timestamp - first)
+    arrivals = np.array([frame.timestamp for frame in frames]) - first
+    # 30 pictures per second, also when the camera is slower, so the delays stay visible.
+    rate, moments = 30, np.arange(0, arrivals[-1] + 1e-9, 1 / 30)
     if args.out.suffix == ".gif":
         writer = GifWriter(args.out, rate)
     else:
@@ -123,8 +138,8 @@ def main():
         if not writer.isOpened():
             raise RuntimeError(f"cannot write {args.out}")
     shown, picture, labels = -1, np.full((SIDE_PIXELS, SIDE_PIXELS, 3), EMPTY, np.uint8), None
-    for frame in frames:
-        now = frame.timestamp - first
+    for now in moments:
+        frame = frames[np.searchsorted(arrivals, now + 0.002, side="right") - 1]
         newest = visible_update(finished, now)
         if newest != shown:
             shown = newest
@@ -141,13 +156,12 @@ def main():
             text(right, f"map shows the world {(now - (updates[shown][0].timestamp - first)) * 1000:.0f} ms ago",
                  14, 58)
         text(right, "green: road   orange: sidewalk, grass   red: obstacle", 14, SIDE_PIXELS - 18, 0.55)
-        if args.map_only:
-            text(right, "Made from Audi A2D2 data (CC BY-ND 4.0)", 14, SIDE_PIXELS - 46, 0.55)
-        else:
+        text(right, credit, 14, SIDE_PIXELS - 46, 0.5)
+        if not args.map_only:
             live = cv2.resize(frame.image, (576, 360), interpolation=cv2.INTER_AREA)
-            text(live, "Camera (A2D2, recorded, replayed at camera speed)", 12, 26, 0.5)
+            text(live, f"Camera ({source}, recorded, replayed at real speed)", 12, 26, 0.5)
             below = np.zeros_like(live) if labels is None else labels.copy()
-            text(below, "Network labels", 12, 26, 0.5)
+            text(below, "Network labels (purple: cars, people)", 12, 26, 0.5)
             right = np.hstack([np.vstack([live, below]), right])
         writer.write(cv2.cvtColor(right, cv2.COLOR_RGB2BGR))
     writer.release()

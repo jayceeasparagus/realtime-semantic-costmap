@@ -57,4 +57,4 @@ PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=$PWD:$PWD/../../src:$PYTHONPATH ../.
 
 ## Credit
 
-Argoverse 2 is (c) 2021 Argo AI, LLC, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). No dataset files are included here.
+Argoverse 2 is (c) 2021 Argo AI, LLC, under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The demo video and picture in `docs/` are made from it and use the same license. No other Argoverse files are included here.
