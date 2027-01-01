@@ -63,3 +63,14 @@ Time a half-width U-Net (16 base channels instead of 32) next to the small netwo
 - The demo drive is from August 10, a test day, so the model never trains on that day.
 - Scores on this split cannot be compared with the old project's scores.
 - Credit Audi's A2D2 dataset. Do not redistribute changed copies of it (CC BY-ND 4.0).
+
+## Parked until the core project is finished
+
+Do not start these before Phase 6 is done. The three planned threads (camera, model, map) stay in Phase 5.
+
+1. CPU pinning: does giving the model its own cores lower p95 latency?
+2. Watchdog and safe state: mark the map out of date when a stage freezes.
+3. Reused buffers: measure memory use and timing spikes.
+4. Slowdown test: replay under extra CPU load.
+5. Run on a small board (board not chosen yet).
+6. Optional: the newest-frame slot in C with pthreads, as one file, not a rewrite.
