@@ -2,7 +2,11 @@
 
 A camera labels the road scene, LiDAR gives the distances, and together they build a top-down map of where a vehicle can drive. It runs on a laptop CPU, keeping up with a recorded drive replayed at camera speed.
 
-- **Own network:** a 1.34M-parameter segmentation model, designed here and trained from scratch on [A2D2](https://www.a2d2.audi/)
+![The costmap growing as the car drives down a street and turns left](docs/demo.gif)
+
+*A 20-second recorded drive at real speed. Green is road, orange is sidewalk or grass, red is an obstacle, and the blue line is the car's path. Made from Audi A2D2 data.*
+
+- **Own network:** a 1.34M-parameter segmentation model, designed here and trained from scratch on [A2D2](https://a2d2-dataset.github.io/)
 - **Near U-Net accuracy, much faster:** 84.4% navigation mIoU on the test drives, against 86.7% for a 7.76M-parameter U-Net trained the same way
 - **Stays current:** three threads and a newest-frame slot, so the map does not fall behind when the model is slower than the camera
 
@@ -106,4 +110,4 @@ The weights are saved as `models/large_best.pt` in the training notebook's outpu
 
 ## Credit
 
-Data: [Audi A2D2](https://www.a2d2.audi/), CC BY-ND 4.0. No dataset files are included here.
+Data: [Audi A2D2](https://a2d2-dataset.github.io/), [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/). No dataset files are included here. The map in `docs/demo.gif` was computed from its recordings.

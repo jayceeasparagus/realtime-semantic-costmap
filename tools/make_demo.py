@@ -6,6 +6,7 @@ moment, which means delays and dropped frames are real.
 
 Output with A2D2 images is a changed copy of them (CC BY-ND 4.0): keep it private
 unless you have checked that you may share it. --map-only leaves the images out.
+A .gif output shows every third frame at a smaller size, still at real speed.
 """
 
 import argparse
@@ -16,6 +17,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import torch
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
@@ -61,6 +63,24 @@ def text(picture, words, x, y, size=0.6):
     cv2.putText(picture, words, (x, y), cv2.FONT_HERSHEY_SIMPLEX, size, (255, 255, 255), 1, cv2.LINE_AA)
 
 
+class GifWriter:
+    """Same calls as cv2.VideoWriter, but keeps every third frame at 480 pixels high."""
+
+    def __init__(self, path, rate):
+        self.path, self.rate, self.count, self.pictures = path, rate, 0, []
+
+    def write(self, picture):
+        if self.count % 3 == 0:
+            height, width = picture.shape[:2]
+            small = cv2.resize(picture, (width * 480 // height, 480), interpolation=cv2.INTER_AREA)
+            self.pictures.append(Image.fromarray(small[:, :, ::-1]).quantize(64, dither=Image.Dither.NONE))
+        self.count += 1
+
+    def release(self):
+        self.pictures[0].save(self.path, save_all=True, append_images=self.pictures[1:],
+                              duration=round(3000 / self.rate), loop=0, optimize=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--drive", type=Path, required=True)
@@ -95,10 +115,13 @@ def main():
     size = (SIDE_PIXELS, SIDE_PIXELS) if args.map_only else (SIDE_PIXELS + 576, SIDE_PIXELS)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     rate = (len(frames) - 1) / (frames[-1].timestamp - first)
-    codec = "VP90" if args.out.suffix == ".webm" else "mp4v"
-    writer = cv2.VideoWriter(str(args.out), cv2.VideoWriter_fourcc(*codec), rate, size)
-    if not writer.isOpened():
-        raise RuntimeError(f"cannot write {args.out}")
+    if args.out.suffix == ".gif":
+        writer = GifWriter(args.out, rate)
+    else:
+        codec = "VP90" if args.out.suffix == ".webm" else "mp4v"
+        writer = cv2.VideoWriter(str(args.out), cv2.VideoWriter_fourcc(*codec), rate, size)
+        if not writer.isOpened():
+            raise RuntimeError(f"cannot write {args.out}")
     shown, picture, labels = -1, np.full((SIDE_PIXELS, SIDE_PIXELS, 3), EMPTY, np.uint8), None
     for frame in frames:
         now = frame.timestamp - first
@@ -118,7 +141,9 @@ def main():
             text(right, f"map shows the world {(now - (updates[shown][0].timestamp - first)) * 1000:.0f} ms ago",
                  14, 58)
         text(right, "green: road   orange: sidewalk, grass   red: obstacle", 14, SIDE_PIXELS - 18, 0.55)
-        if not args.map_only:
+        if args.map_only:
+            text(right, "Made from Audi A2D2 data (CC BY-ND 4.0)", 14, SIDE_PIXELS - 46, 0.55)
+        else:
             live = cv2.resize(frame.image, (576, 360), interpolation=cv2.INTER_AREA)
             text(live, "Camera (A2D2, recorded, replayed at camera speed)", 12, 26, 0.5)
             below = np.zeros_like(live) if labels is None else labels.copy()
