@@ -35,3 +35,24 @@ Scored once, after the choice above was committed.
 | Moving obstacle | 83.4% | 83.1% |
 
 The weakest map class for large is static obstacles: 68.9%, against 76.0% for the U-Net.
+
+## Live replay (draft)
+
+600 recorded frames at camera speed on a laptop CPU (Core Ultra 9 288V, WSL, 4 model threads, plugged in). A range means several runs. **Draft:** these use the stand-in newest-frame slot and will be measured again with the final one.
+
+| Model | Version | Runs | Updates/s | p95 map age (ms) | Over 100 ms | Dropped |
+|---|---|---:|---:|---:|---:|---:|
+| Full U-Net | in order | 1 | 3.1 | 165420 | 100.0% | 0% |
+| Full U-Net | newest, one worker | 1 | 3.1 | 399 | 100.0% | 90% |
+| Full U-Net | newest, overlapping | 1 | 3.2 | 390 | 100.0% | 89% |
+| Half-width U-Net | in order | 1 | 9.3 | 42208 | 99.8% | 0% |
+| Half-width U-Net | newest, one worker | 1 | 9.1 | 157 | 95.6% | 70% |
+| Half-width U-Net | newest, overlapping | 1 | 10.0 | 149 | 99.0% | 66% |
+| **Large (chosen)** | in order | 3 | 18.7-21.7 | 7251-11774 | 98.7-100.0% | 0% |
+| **Large (chosen)** | newest, one worker | 3 | 19.1-21.3 | 81-89 | 0.5-1.8% | 29-36% |
+| **Large (chosen)** | newest, overlapping | 3 | 20.4-23.8 | 82-93 | 0.2-0.5% | 20-32% |
+| Medium | in order | 2 | 25.6-30.0 | 328-3425 | 44.7-96.5% | 0% |
+| Medium | newest, one worker | 2 | 27.7-29.3 | 63-69 | 0.2-0.5% | 2-8% |
+| Medium | newest, overlapping | 2 | 29.6-29.9 | 54-62 | 0.0-0.2% | 0-2% |
+
+Skipping old frames is what keeps the map current. The separate map thread has not shown a clear speedup.
