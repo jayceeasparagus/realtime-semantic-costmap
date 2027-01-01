@@ -41,6 +41,10 @@ Time comes from frame timestamps. Calibration and settings are passed in.
 | 6. Demo and README | 15% | Someone else can build and run it |
 | ROS 2 wrapper | Bonus | The node publishes the same costmap as the core |
 
+## Phase 3 experiment: is a smaller U-Net enough?
+
+Time a half-width U-Net (16 base channels instead of 32) next to the small network designs, on the same laptop CPU, frames and thread count. If its speed is close to theirs, train it with the same recipe and compare accuracy too.
+
 ## Dataset: A2D2 (road driving)
 
 - The full labeled data stays on Kaggle, where training runs.
