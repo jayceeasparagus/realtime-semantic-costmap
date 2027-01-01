@@ -41,6 +41,9 @@ Time comes from frame timestamps. Calibration and settings are passed in.
 | 6. Demo and README | 15% | Someone else can build and run it |
 | ROS 2 wrapper | Bonus | The node publishes the same costmap as the core |
 
-## Open decision: dataset
+## Dataset: A2D2 (road driving)
 
-A2D2 (road driving) or RELLIS-3D (off-road robot).
+- The full labeled data stays on Kaggle, where training runs.
+- The laptop keeps one labeled sample and the unlabeled 600-frame drive, for speed tests and the demo.
+- Split by scene, never by random frames.
+- Credit Audi's A2D2 dataset. Do not redistribute changed copies of it (CC BY-ND 4.0).
