@@ -7,6 +7,9 @@ install/
 log/
 # Data, models and results stay out of Git
 data/
+/drive/
+/poses.csv
+/cams_lidars.json
 outputs/
 *.pt
 *.pth

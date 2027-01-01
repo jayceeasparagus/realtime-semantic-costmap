@@ -36,26 +36,25 @@ Scored once, after the choice above was committed.
 
 The weakest map class for large is static obstacles: 68.9%, against 76.0% for the U-Net.
 
-## Live replay (draft)
+## Live replay
 
-600 recorded frames at camera speed on a laptop CPU (Core Ultra 9 288V, WSL, 4 model threads, plugged in). A range means several runs. **Draft:** these use the stand-in newest-frame slot and will be measured again with the final one.
+600 recorded frames (20 seconds) at camera speed on a laptop CPU (Core Ultra 9 288V, WSL, 4 model threads, plugged in). Map age is the time from a frame's arrival to the finished map. A range covers all runs, and the order of the versions was reversed every other run.
 
 | Model | Version | Runs | Updates/s | p95 map age (ms) | Over 100 ms | Dropped |
 |---|---|---:|---:|---:|---:|---:|
-| Full U-Net | in order | 1 | 3.1 | 165420 | 100.0% | 0% |
-| Full U-Net | newest, one worker | 1 | 3.1 | 399 | 100.0% | 90% |
-| Full U-Net | newest, overlapping | 1 | 3.2 | 390 | 100.0% | 89% |
-| Half-width U-Net | in order | 1 | 9.3 | 42208 | 99.8% | 0% |
-| Half-width U-Net | newest, one worker | 1 | 9.1 | 157 | 95.6% | 70% |
-| Half-width U-Net | newest, overlapping | 1 | 10.0 | 149 | 99.0% | 66% |
-| **Large (chosen)** | in order | 3 | 18.7-21.7 | 7251-11774 | 98.7-100.0% | 0% |
-| **Large (chosen)** | newest, one worker | 3 | 19.1-21.3 | 81-89 | 0.5-1.8% | 29-36% |
-| **Large (chosen)** | newest, overlapping | 3 | 20.4-23.8 | 82-93 | 0.2-0.5% | 20-32% |
-| Medium | in order | 2 | 25.6-30.0 | 328-3425 | 44.7-96.5% | 0% |
-| Medium | newest, one worker | 2 | 27.7-29.3 | 63-69 | 0.2-0.5% | 2-8% |
-| Medium | newest, overlapping | 2 | 29.6-29.9 | 54-62 | 0.0-0.2% | 0-2% |
+| Full U-Net | newest, one worker | 2 | 3.0-3.2 | 365-377 | 100.0% | 89-90% |
+| Full U-Net | newest, overlapping | 2 | 3.0-3.1 | 395-406 | 100.0% | 89-90% |
+| Half-width U-Net | newest, one worker | 2 | 7.2-9.2 | 144-228 | 95.9-100.0% | 69-76% |
+| Half-width U-Net | newest, overlapping | 2 | 8.9-9.4 | 155-169 | 100.0% | 68-70% |
+| **Large (chosen)** | in order | 3 | 18.9-21.8 | 7288-11000 | 98.5-99.7% | 0% |
+| **Large (chosen)** | newest, one worker | 3 | 17.6-19.8 | 87-128 | 0.5-12.5% | 34-42% |
+| **Large (chosen)** | newest, overlapping | 3 | 19.0-20.9 | 89-117 | 0.5-9.9% | 30-36% |
+| Medium | newest, one worker | 2 | 28.9-29.5 | 56-65 | 0.0-0.2% | 2-4% |
+| Medium | newest, overlapping | 2 | 29.1-29.8 | 59-70 | 0.0% | 1-3% |
 
-Skipping old frames is what keeps the map current. The separate map thread has not shown a clear speedup.
+- Large met the update target (10 per second) in every run. It met the p95 target (under 100 ms) in two of three runs, at 89 and 91 ms. The other run reached 117 ms. Both threaded versions were slower in that round; the cause was not found.
+- Skipping old frames is what keeps the map current. In order, large fell 7 to 11 seconds behind.
+- The separate map thread has not shown a clear speedup for large.
 
 ### Tried and removed: shrinking images on the camera thread
 

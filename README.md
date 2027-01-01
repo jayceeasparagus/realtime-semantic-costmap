@@ -6,8 +6,6 @@ A camera labels the road scene, LiDAR gives the distances, and together they bui
 - **Near U-Net accuracy, much faster:** 84.4% navigation mIoU on the test drives, against 86.7% for a 7.76M-parameter U-Net trained the same way
 - **Stays current:** three threads and a newest-frame slot, so the map does not fall behind when the model is slower than the camera
 
-**Status:** the networks are trained and tested. Live timings are drafts until the final newest-frame slot is in.
-
 ## How it works
 
 ```mermaid
@@ -36,11 +34,11 @@ Test drives are from days the networks never trained on. Map mIoU is agreement w
 | Image navigation mIoU (test) | 86.7% | 84.4% |
 | Map mIoU (test) | 84.5% | 80.7% |
 | Obstacle cells called drivable (test) | 0.9% | 0.9% |
-| Map updates per second (draft) | 3.2 | 20.4-23.8 |
-| Map age, 95th percentile (draft) | 390 ms | 82-93 ms |
-| Camera frames dropped (draft) | 89% | 20-32% |
+| Map updates per second | 3.0-3.1 | 19.0-20.9 |
+| Map age, 95th percentile | 395-406 ms | 89-117 ms |
+| Camera frames dropped | 89-90% | 30-36% |
 
-Speed: Core Ultra 9 288V laptop, WSL, 4 model threads, plugged in, 600 frames. All results, including the smaller models: [docs/RESULTS.md](docs/RESULTS.md).
+Speed: Core Ultra 9 288V laptop, WSL, 4 model threads, plugged in, 600 frames, two runs for the U-Net and three for this network. Two of the three runs met the 100 ms target. All results, including the smaller models: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Run it
 
@@ -48,7 +46,7 @@ Linux or WSL, with Python 3.12 or newer:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt pytest
+.venv/bin/pip install -r requirements-dev.txt   # about 5 GB, mostly PyTorch
 .venv/bin/python -m pytest
 ```
 
@@ -56,7 +54,7 @@ The tests need no dataset. The live replay needs four things that are not in thi
 
 - **A drive:** camera images, LiDAR and bus signals from A2D2's August 10, 2018 recording, as `drive/camera`, `drive/lidar`, `drive/metadata` (the camera JSON files) and `drive/bus.json`
 - **Calibration:** A2D2's `cams_lidars.json`
-- **Weights:** build the data and training notebooks with `tools/build_data_notebook.py` and `tools/build_train_notebook.py`, then run them on a free Kaggle GPU. Without `--checkpoint`, the replay still measures speed.
+- **Weights:** see "Train the network" below. Without `--checkpoint`, step 2 still measures speed, but the map is meaningless.
 
 ```bash
 # 1. Work out the car's position at each frame
@@ -70,6 +68,23 @@ The tests need no dataset. The live replay needs four things that are not in thi
 .venv/bin/python tools/make_demo.py --drive drive --poses poses.csv --calibration cams_lidars.json \
     --checkpoint large_best.pt --out outputs/demo.mp4
 ```
+
+### Train the network
+
+Training runs on a free Kaggle GPU. These commands write two private notebooks and send them to Kaggle. Sign in first with `.venv/bin/kaggle auth login`, and replace `YOUR_NAME` with your Kaggle user name.
+
+```bash
+# 1. Prepare A2D2 (runs on Kaggle; let it finish before step 2)
+.venv/bin/python tools/build_data_notebook.py --owner YOUR_NAME
+.venv/bin/kaggle kernels push -p outputs/kaggle_data
+
+# 2. Train with the settings used for the results above
+.venv/bin/python tools/build_train_notebook.py --owner YOUR_NAME --models large \
+    -- --epochs 40 --frames-per-epoch 6000 --validate-every 2
+.venv/bin/kaggle kernels push -p outputs/kaggle_train --accelerator NvidiaTeslaT4
+```
+
+The weights are saved as `models/large_best.pt` in the training notebook's output.
 
 ## Folders
 
