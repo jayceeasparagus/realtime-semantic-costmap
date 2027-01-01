@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from torch.nn import functional as F
 from torch.utils.data import DataLoader
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,14 +42,22 @@ def learning_rate_at(step, total, warmup):
     return 0.5 * (1 + math.cos(math.pi * (step - warmup) / max(1, total - warmup)))
 
 
+def full_size(scores, target):
+    """Enlarge smaller answers, so every model is judged on the same pixels."""
+    if scores.shape[2:] == target.shape[1:]:
+        return scores
+    return F.interpolate(scores.float(), size=target.shape[1:], mode="bilinear")
+
+
 @torch.inference_mode()
 def evaluate(model, loader, device):
     model.eval()
     matches = torch.zeros(len(CLASSES), len(CLASSES), dtype=torch.long, device=device)
     for images, target in loader:
+        target = target.to(device, non_blocking=True)
         with torch.autocast(device.type, enabled=device.type == "cuda"):
             scores = model(images.to(device, non_blocking=True))
-        matches += count_matches(scores.argmax(1), target.to(device, non_blocking=True))
+        matches += count_matches(full_size(scores, target).argmax(1), target)
     return scores_from(matches)
 
 
@@ -104,7 +113,7 @@ def main():
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(device.type, enabled=device.type == "cuda"):
                 scores = model(images)
-            loss = loss_function(scores, target, weights)
+            loss = loss_function(full_size(scores, target), target, weights)
             scaler.scale(loss).backward()
             scaler.step(optimizer)
             scaler.update()

@@ -9,9 +9,9 @@ import pytest
 
 torch = pytest.importorskip("torch")
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 from costmap.classes import GROUPS, IGNORED, class_table  # noqa: E402
-from costmap.models import UNet  # noqa: E402
+from costmap.models import MODELS, UNet  # noqa: E402
 from prepare_a2d2 import png  # noqa: E402
 from training.data import Frames, scene_sampler  # noqa: E402
 from training.metrics import count_matches, loss_function, scores_from  # noqa: E402
@@ -54,6 +54,13 @@ def test_unet_shape_and_size():
     assert sum(p.numel() for p in model.parameters()) == 7_762_693  # same as the old U-Net
 
 
+@pytest.mark.parametrize("name", ["small", "medium", "large"])
+def test_small_networks_answer_at_quarter_size(name):
+    model = MODELS[name]().eval()
+    with torch.inference_mode():
+        assert model(torch.zeros(1, 3, 320, 512)).shape == (1, 5, 80, 128)
+
+
 def test_flip_moves_image_and_mask_together(data):
     frames = Frames(data, ["20181108_103155"], training=True)
     for seed in range(4):
@@ -91,9 +98,10 @@ def test_loss_prefers_right_answer_and_skips_ignored():
         loss_function(other, target, weights).item(), abs=1e-5)
 
 
-def test_training_runs_end_to_end(data, tmp_path):
+@pytest.mark.parametrize("name", ["unet8", "small"])
+def test_training_runs_end_to_end(data, tmp_path, name):
     out = tmp_path / "out"
     subprocess.run([sys.executable, str(ROOT / "training/train.py"), "--data", str(data), "--model",
-                    "unet", "--out", str(out), "--epochs", "1", "--frames-per-epoch", "2",
+                    name, "--out", str(out), "--epochs", "1", "--frames-per-epoch", "2",
                     "--validate-every", "6", "--batch", "2", "--workers", "0"], check=True)
-    assert (out / "unet_best.pt").exists()
+    assert (out / f"{name}_best.pt").exists()

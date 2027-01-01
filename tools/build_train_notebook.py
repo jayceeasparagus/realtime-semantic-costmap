@@ -15,6 +15,8 @@ FILES = [
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--owner", required=True)
 parser.add_argument("--out", type=Path, default=ROOT / "outputs/kaggle_train")
+parser.add_argument("--models", required=True, help="comma-separated names from costmap.models")
+parser.add_argument("--name", default="2 Training", help="ending of the notebook title")
 parser.add_argument("command", nargs="+", help="options for training/train.py, after --")
 args = parser.parse_args()
 
@@ -25,6 +27,36 @@ Trains one segmentation network from scratch on A2D2. The U-Net baseline and the
 - **Split:** whole days stay together. Only train and validation frames are used here.
 - **Sampling:** every drive is picked equally often, so long open roads do not hide city streets.
 - **Best model:** chosen by validation navigation mIoU."""
+
+RUN = '''import glob, os, queue, subprocess, sys, threading
+
+data = os.path.dirname(glob.glob("/kaggle/input/**/manifest.json", recursive=True)[0])
+waiting = queue.Queue()
+for name in MODELS:
+    waiting.put(name)
+failed = []
+
+def use_gpu(gpu):
+    """Train one model after another on one GPU."""
+    while True:
+        try:
+            name = waiting.get_nowait()
+        except queue.Empty:
+            return
+        run = subprocess.Popen(
+            [sys.executable, "/kaggle/temp/repo/training/train.py", "--data", data, "--model", name,
+             "--out", "/kaggle/working/models", *OPTIONS],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            env={**os.environ, "CUDA_VISIBLE_DEVICES": str(gpu)})
+        for line in run.stdout:
+            print(f"[{name}] {line}", end="", flush=True)
+        if run.wait():
+            failed.append(name)
+
+threads = [threading.Thread(target=use_gpu, args=(gpu,)) for gpu in range(2)]
+for t in threads: t.start()
+for t in threads: t.join()
+assert not failed, f"training failed: {failed}"'''
 
 PLOT = '''import glob, json
 import matplotlib.pyplot as plt
@@ -55,14 +87,7 @@ cells = [cell("markdown", INTRO),
          cell("code", "!mkdir -p " + " ".join(f"/kaggle/temp/repo/{f}" for f in folders) + "\n!nvidia-smi -L")]
 cells += [cell("code", f"%%writefile /kaggle/temp/repo/{f}\n" + ((ROOT / f).read_text() or "\n")) for f in FILES]
 cells += [
-    cell("code", "import subprocess, sys, glob, os\n"
-         "data = os.path.dirname(glob.glob('/kaggle/input/**/manifest.json', recursive=True)[0])\n"
-         f"command = {args.command!r}\n"
-         "run = subprocess.Popen([sys.executable, '/kaggle/temp/repo/training/train.py', '--data', data,\n"
-         "                        '--out', '/kaggle/working/models', *command],\n"
-         "                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)\n"
-         "for line in run.stdout: print(line, end='', flush=True)\n"
-         "assert run.wait() == 0, 'training failed'"),
+    cell("code", f"MODELS = {args.models.split(',')!r}\nOPTIONS = {args.command!r}\n" + RUN),
     cell("code", PLOT),
 ]
 notebook = {
@@ -73,8 +98,8 @@ notebook = {
 args.out.mkdir(parents=True, exist_ok=True)
 (args.out / "train.ipynb").write_text(json.dumps(notebook, indent=1))
 (args.out / "kernel-metadata.json").write_text(json.dumps({
-    "id": f"{args.owner}/realtime-semantic-costmap-2-training",
-    "title": "Realtime Semantic Costmap 2 Training",
+    "id": f"{args.owner}/realtime-semantic-costmap-{args.name.lower().replace(' ', '-')}",
+    "title": f"Realtime Semantic Costmap {args.name}",
     "code_file": "train.ipynb", "language": "python", "kernel_type": "notebook",
     "is_private": True, "enable_gpu": True, "enable_internet": False,
     "dataset_sources": [], "competition_sources": [], "model_sources": [],
