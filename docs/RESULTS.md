@@ -56,3 +56,7 @@ The weakest map class for large is static obstacles: 68.9%, against 76.0% for th
 | Medium | newest, overlapping | 2 | 29.6-29.9 | 54-62 | 0.0-0.2% | 0-2% |
 
 Skipping old frames is what keeps the map current. The separate map thread has not shown a clear speedup.
+
+### Tried and removed: shrinking images on the camera thread
+
+The idea was to shrink the next image while the model is busy. In a short draft test (large, 150 frames, two rounds, order swapped), it did not help: p95 map age was 108 and 128 ms, against 75 and 100 ms without it. The second round was slower for both versions.

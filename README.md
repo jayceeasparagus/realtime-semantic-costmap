@@ -1,7 +1,94 @@
 # Real-Time Semantic Costmap
 
-A camera labels the scene, LiDAR gives the distances, and together they build a map of where a vehicle can drive.
+A camera labels the road scene, LiDAR gives the distances, and together they build a top-down map of where a vehicle can drive. It runs on a laptop CPU, keeping up with a recorded drive replayed at camera speed.
 
-**Status:** setup. Nothing has been trained or measured yet.
+- **Own network:** a 1.34M-parameter segmentation model, designed here and trained from scratch on [A2D2](https://www.a2d2.audi/)
+- **Near U-Net accuracy, much faster:** 84.4% navigation mIoU on the test drives, against 86.7% for a 7.76M-parameter U-Net trained the same way
+- **Stays current:** three threads and a newest-frame slot, so the map does not fall behind when the model is slower than the camera
 
-See [docs/PLAN.md](docs/PLAN.md) for the design and roadmap.
+**Status:** the networks are trained and tested. Live timings are drafts until the final newest-frame slot is in.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Camera thread<br/>replays the drive at recorded speed] --> B[Newest-frame slot<br/>keeps one frame, counts drops]
+    B --> C[Model thread<br/>labels the image]
+    C --> D[Queue of 2]
+    D --> E[Map thread<br/>looks up labels at LiDAR points,<br/>updates the map]
+    E --> F[Costmap]
+```
+
+1. The network gives five class scores at a quarter of its 512x320 input size.
+2. LiDAR points are projected into the image. Scores are looked up only at those points, not at every pixel.
+3. The labeled points vote in a 200 x 200 m map with 0.2 m cells. Moving objects are forgotten after 2 seconds.
+4. LiDAR has the last word: if something stands above the road, the cell is an obstacle even if the camera called it road.
+
+LiDAR is never an input to the network. [docs/NETWORK.md](docs/NETWORK.md) explains each layer.
+
+## Results
+
+Test drives are from days the networks never trained on. Map mIoU is agreement with a map built from human image labels, not a surveyed map.
+
+| | U-Net baseline | This network |
+|---|---:|---:|
+| Parameters | 7.76M | 1.34M |
+| Image navigation mIoU (test) | 86.7% | 84.4% |
+| Map mIoU (test) | 84.5% | 80.7% |
+| Obstacle cells called drivable (test) | 0.9% | 0.9% |
+| Map updates per second (draft) | 3.2 | 20.4-23.8 |
+| Map age, 95th percentile (draft) | 390 ms | 82-93 ms |
+| Camera frames dropped (draft) | 89% | 20-32% |
+
+Speed: Core Ultra 9 288V laptop, WSL, 4 model threads, plugged in, 600 frames. All results, including the smaller models: [docs/RESULTS.md](docs/RESULTS.md).
+
+## Run it
+
+Linux or WSL, with Python 3.12 or newer:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt pytest
+.venv/bin/python -m pytest
+```
+
+The tests need no dataset. The live replay needs four things that are not in this repo:
+
+- **A drive:** camera images, LiDAR and bus signals from A2D2's August 10, 2018 recording, as `drive/camera`, `drive/lidar`, `drive/metadata` (the camera JSON files) and `drive/bus.json`
+- **Calibration:** A2D2's `cams_lidars.json`
+- **Weights:** build the data and training notebooks with `tools/build_data_notebook.py` and `tools/build_train_notebook.py`, then run them on a free Kaggle GPU. Without `--checkpoint`, the replay still measures speed.
+
+```bash
+# 1. Work out the car's position at each frame
+.venv/bin/python tools/build_poses.py --bus drive/bus.json --camera-info drive/metadata --out poses.csv
+
+# 2. Replay at camera speed and measure
+.venv/bin/python tools/run_live.py --drive drive --poses poses.csv --calibration cams_lidars.json \
+    --model large --checkpoint large_best.pt
+
+# 3. Record a video
+.venv/bin/python tools/make_demo.py --drive drive --poses poses.csv --calibration cams_lidars.json \
+    --checkpoint large_best.pt --out outputs/demo.mp4
+```
+
+## Folders
+
+| Folder | What is in it |
+|---|---|
+| `src/costmap/` | The core: network, LiDAR projection, lookup, map, live threads |
+| `training/` | Training and scoring |
+| `tools/` | Data preparation, Kaggle notebooks, live timing, demo video |
+| `tests/` | Automatic checks |
+| `splits/` | Which drives are used for training, validation and testing |
+| `docs/` | Plan, network explanation, results |
+
+## Limits
+
+- It has run on recorded drives only, never on a vehicle. The timing is soft real-time: deadlines are measured, not guaranteed.
+- One front camera, German roads only, and one 20-second drive for the live test.
+- The car's position comes from speed and turn rate, so it drifts over long drives.
+- Static obstacles are the weakest map class (68.9% IoU, against 76.0% for the U-Net).
+
+## Credit
+
+Data: [Audi A2D2](https://www.a2d2.audi/), CC BY-ND 4.0. No dataset files are included here.

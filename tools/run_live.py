@@ -68,6 +68,7 @@ def main():
     parser.add_argument("--checkpoint", type=Path, help="leave out to time untrained weights")
     parser.add_argument("--frames", type=int, default=600)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--versions", nargs="+", choices=VERSIONS, default=list(VERSIONS))
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--deadline-ms", type=float, default=100)
     parser.add_argument("--out", type=Path)
@@ -88,7 +89,9 @@ def main():
     print(f"{args.model}, {args.threads} model threads, {len(frames)} frames, load {os.getloadavg()[0]:.2f}"
           + ("" if args.checkpoint else ", UNTRAINED: speed only"))
     for round_number in range(args.rounds):
-        for name, options in VERSIONS.items():
+        # Reverse every other round, so a laptop that heats up is fair to all versions.
+        for name in args.versions[::-1 if round_number % 2 else 1]:
+            options = VERSIONS[name]
             row = summary(run_live(Pipeline(model, camera, grid), frames, **options), args.deadline_ms)
             results.append({"round": round_number, "version": name, **row})
             print(f"{name:20s}", "  ".join(f"{k} {v:.1f}" for k, v in row.items()), flush=True)

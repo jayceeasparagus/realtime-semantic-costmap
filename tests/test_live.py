@@ -53,3 +53,13 @@ def test_overlap_raises_the_update_rate():
 def test_a_crash_is_reported_and_does_not_hang(newest_only):
     with pytest.raises(ValueError, match="map broke"):
         run_live(Fake(fail_at=3), drive(20), newest_only=newest_only)
+
+
+@pytest.mark.parametrize("newest_only", [True, False])
+def test_a_crash_in_the_model_is_reported_and_does_not_hang(newest_only):
+    class Broken(Fake):
+        def segment(self, image):
+            raise ValueError("model broke")
+
+    with pytest.raises(ValueError, match="model broke"):
+        run_live(Broken(), drive(20), newest_only=newest_only)

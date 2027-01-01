@@ -1,38 +1,13 @@
-"""Run the pipeline live with three threads: camera, model and map.
-
-Draft: `NewestFrameSlot` is a stand-in for the hand-written lock and condition
-variable version planned for Phase 5.
-"""
+"""Run the pipeline live with three threads: camera, model and map."""
 
 import queue
 import threading
 import time
 from dataclasses import dataclass, field
 
+from costmap.slot import NewestFrameSlot
+
 STOP = object()
-
-
-class NewestFrameSlot:
-    """Holds one item. A new one replaces an unread one."""
-
-    def __init__(self):
-        self._box = queue.Queue(maxsize=1)
-        self.dropped = 0
-
-    def put(self, item):
-        """Never waits. Only one thread may call this."""
-        while True:
-            try:
-                return self._box.put_nowait(item)
-            except queue.Full:
-                try:
-                    old = self._box.get_nowait()
-                    self.dropped += old is not STOP
-                except queue.Empty:
-                    pass  # the reader took it first
-
-    def get(self):
-        return self._box.get()
 
 
 @dataclass
@@ -100,13 +75,17 @@ def run_live(pipeline, frames, newest_only=True, overlap=True, on_map=None):
         play(frames, deliver, report)
 
     def end_of_camera():
-        # Let the last real frame be read before closing.
-        while newest_only and not box._box.empty() and not stopped.is_set():
-            time.sleep(0.001)
-        box.put(STOP)
+        # Normally the model stops by itself after the last frame, which nothing can
+        # replace. After an error that frame may never come, so wake the model up.
+        if stopped.is_set():
+            box.put(STOP)
 
     def model():
-        while (item := box.get()) is not STOP and not stopped.is_set():
+        frame = None
+        while frame is not frames[-1]:
+            item = box.get()
+            if item is STOP or stopped.is_set():
+                return
             frame, due = item
             chances = pipeline.segment(frame.image)
             if overlap:
