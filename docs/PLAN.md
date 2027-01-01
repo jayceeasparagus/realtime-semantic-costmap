@@ -45,5 +45,17 @@ Time comes from frame timestamps. Calibration and settings are passed in.
 
 - The full labeled data stays on Kaggle, where training runs.
 - The laptop keeps one labeled sample and the unlabeled 600-frame drive, for speed tests and the demo.
-- Split by scene, never by random frames.
+- 31,448 labeled front-camera frames from 23 scenes, shrunk to 512x320. All of them opened without errors.
+- Masks keep the original 55 classes. Group them into five at training time.
+- The split is fixed in `splits/a2d2.json`. Whole days stay together, so no day is in two sets.
+
+| Set | Days | Frames | Frames without LiDAR |
+|---|---|---:|---:|
+| Train | Sep 25, Oct 8, Nov 8, Dec 4 | 21,505 | 1,880 |
+| Validation | Oct 16 | 4,974 | 918 |
+| Test | Aug 7, Aug 10, Nov 7 | 4,969 | 13 |
+
+- December 4 has little LiDAR, so it is used only for image training.
+- The demo drive is from August 10, a test day, so the model never trains on that day.
+- Scores on this split cannot be compared with the old project's scores.
 - Credit Audi's A2D2 dataset. Do not redistribute changed copies of it (CC BY-ND 4.0).
