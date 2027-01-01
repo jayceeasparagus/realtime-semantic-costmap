@@ -26,6 +26,8 @@ flowchart LR
 3. The labeled points vote in a 200 x 200 m map with 0.2 m cells. Moving objects are forgotten after 2 seconds.
 4. LiDAR has the last word: if something stands above the road, the cell is an obstacle even if the camera called it road.
 
+A watchdog marks the map stale when it is more than 300 ms old, for example because the model froze. It caught all three test freezes.
+
 LiDAR is never an input to the network. [docs/NETWORK.md](docs/NETWORK.md) explains each layer.
 
 ## Results

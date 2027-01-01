@@ -69,7 +69,7 @@ Time a half-width U-Net (16 base channels instead of 32) next to the small netwo
 Do not start these before Phase 6 is done. The three planned threads (camera, model, map) stay in Phase 5.
 
 1. CPU pinning: does giving the model its own cores lower p95 latency?
-2. Watchdog and safe state: mark the map out of date when a stage freezes.
+2. Watchdog: **done**. It marks the map stale when a stage freezes. What a robot does then is up to the robot.
 3. Reused buffers: measure memory use and timing spikes.
 4. Slowdown test: replay under extra CPU load.
 5. Run on a small board (board not chosen yet).

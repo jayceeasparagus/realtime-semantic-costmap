@@ -59,3 +59,19 @@ The weakest map class for large is static obstacles: 68.9%, against 76.0% for th
 ### Tried and removed: shrinking images on the camera thread
 
 The idea was to shrink the next image while the model is busy. In a short draft test (large, 150 frames, two rounds, order swapped), it did not help: p95 map age was 108 and 128 ms, against 75 and 100 ms without it. The second round was slower for both versions.
+
+## Watchdog
+
+The map is marked stale when its camera frame is more than 300 ms old (three missed 100 ms deadlines, set before the test). Tested with the large network on the full 20-second drive, with the model thread put to sleep for 2 seconds (a simulated freeze).
+
+| Check | Result |
+|---|---|
+| Freezes caught | 3 of 3 |
+| Alarm after the map passed the limit | 0.1-0.2 ms |
+| Alarm after the freeze began | 219-247 ms |
+| Map fresh again after the freeze ended | 237-245 ms |
+| Normal drives with no alarm | 5 of 7 |
+
+The alarms in the other two normal drives were not mistakes: the map really was over the limit, by up to 189 ms. Four repeat drives had none, so the laptop slows down now and then. The cause was not found.
+
+The watchdog runs inside the same program, so it cannot catch the whole program freezing.

@@ -38,7 +38,7 @@ def record(report, frame, due):
     report.timestamps.append(frame.timestamp)
 
 
-def run_live(pipeline, frames, newest_only=True, overlap=True, on_map=None):
+def run_live(pipeline, frames, newest_only=True, overlap=True, on_map=None, watchdog=None):
     """Replay `frames` at recorded speed and return timings.
 
     newest_only=False processes every frame in order. overlap=False does the
@@ -68,6 +68,8 @@ def run_live(pipeline, frames, newest_only=True, overlap=True, on_map=None):
     def finish(chances, frame, due):
         costs = pipeline.update_map(chances, frame.points, frame.pose, frame.timestamp)
         record(report, frame, due)
+        if watchdog:
+            watchdog.feed(due)
         if on_map:
             on_map(frame, costs)
 
