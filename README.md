@@ -92,6 +92,12 @@ Training runs on a free Kaggle GPU. These commands write two private notebooks a
 
 The weights are saved as `models/large_best.pt` in the training notebook's output.
 
+## ROS 2
+
+[ros2/](ros2/README.md) has a ROS 2 Jazzy node that reads camera, LiDAR and position topics and publishes a `nav_msgs/OccupancyGrid`. Each vehicle gets its own settings file.
+
+It was also tried on a drive from a second dataset, [Argoverse 2](https://www.argoverse.org/), without retraining: 97.7% of the cells it called road were inside the street map's drivable area. It was weaker around America's yellow center lines. Details: [docs/RESULTS.md](docs/RESULTS.md).
+
 ## Folders
 
 | Folder | What is in it |
@@ -99,6 +105,7 @@ The weights are saved as `models/large_best.pt` in the training notebook's outpu
 | `src/costmap/` | The core: network, LiDAR projection, lookup, map, live threads |
 | `training/` | Training and scoring |
 | `tools/` | Data preparation, Kaggle notebooks, live timing, demo video |
+| `ros2/` | ROS 2 node, settings and bag tools |
 | `tests/` | Automatic checks |
 | `splits/` | Which drives are used for training, validation and testing |
 | `docs/` | Plan, network explanation, results |

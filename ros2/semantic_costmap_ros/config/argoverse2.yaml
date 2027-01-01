@@ -1,0 +1,13 @@
+# Argoverse 2, front center camera, for bags made by ros2/make_argoverse_bag.py at half size.
+# The car frame's origin is at the rear axle, about 0.34 m above the road. The height
+# limits are the A2D2 ones moved to match, not tuned on results.
+semantic_costmap:
+  ros__parameters:
+    map_x: [-150.0, 150.0]
+    map_y: [-150.0, 150.0]
+    label_height: [-1.04, 2.46]
+    obstacle_height: [0.01, 1.96]
+    # The camera is upright (775x1024). Use a wide strip around the horizon, shaped
+    # like the pictures the network was trained on: top, left, height, width.
+    crop: [270, 0, 484, 775]
+    reliable: true

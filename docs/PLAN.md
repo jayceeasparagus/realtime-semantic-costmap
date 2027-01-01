@@ -39,7 +39,7 @@ Time comes from frame timestamps. Calibration and settings are passed in.
 | 4. LiDAR map | 15% | Point lookup matches full-size lookup, and the map is scored |
 | 5. Real-time threading | 20% | A full drive is replayed at recorded speed with timings |
 | 6. Demo and README | 15% | Someone else can build and run it |
-| ROS 2 wrapper | Bonus | The node publishes the same costmap as the core |
+| ROS 2 wrapper | Bonus | **Done.** The node publishes the same costmap as the core |
 
 ## Phase 3 experiment: is a smaller U-Net enough?
 

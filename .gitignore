@@ -10,6 +10,7 @@ data/
 /drive/
 /poses.csv
 /cams_lidars.json
+*_bag/
 outputs/
 *.pt
 *.pth

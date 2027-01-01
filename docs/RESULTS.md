@@ -75,3 +75,28 @@ The map is marked stale when its camera frame is more than 300 ms old (three mis
 The alarms in the other two normal drives were not mistakes: the map really was over the limit, by up to 189 ms. Four repeat drives had none, so the laptop slows down now and then. The cause was not found.
 
 The watchdog runs inside the same program, so it cannot catch the whole program freezing.
+
+## ROS 2 node
+
+The node was started with `ros2 launch` and fed from a ROS bag.
+
+- **Same answer as the core:** over 60 full-size A2D2 frames sent one at a time, 0 of 495,941 known cells were different.
+- **Speed on A2D2** (300 half-size frames at 30 per second, five launches): 92-139 maps in 10 seconds, or about 9-14 per second. Median map age was 82-98 ms and p95 124-217 ms, counted from when the node received the frame. This is slower than the plain replay (19-21 per second) and misses the 100 ms target. ROS message handling shares Python's lock with the model thread.
+- Two settings helped: PyTorch helper threads that sleep instead of spin while waiting, and shorter turns between Python threads. In short trials (1-2 runs each), maps in 10 seconds were 47 with neither, 37 with only the second, 90 and 140 with only the first, and 165 and 178 with both. The five launches above have both and were slower than those trials, so speed varies a lot from run to run.
+
+## Second dataset: Argoverse 2 (one recording)
+
+One 16-second drive in Pittsburgh, USA (log `02678d04`, 157 picture and scan pairs). The network was **not** retrained. Only the settings file changed: height limits for this car, map size and image crop, set before looking at results.
+
+The map was compared with the drivable area in Argoverse's own street map. That map has no cars, poles or trees, so obstacles are not scored.
+
+| Check (0.2 m cells, all pairs used) | Result |
+|---|---:|
+| Cells called road that are inside the drivable area | 97.7% |
+| Flat cells inside the drivable area that are called road | 86.9% |
+| Flat cells outside the drivable area that are called non-drivable | 95.8% |
+| For comparison: flat cells that are inside the drivable area | 67.1% |
+
+- At real speed (10 scans per second, two runs) the node made 152 and 154 maps from 157 pairs, with a p95 map age of 148-156 ms.
+- **Main mistake:** it calls parts of the road near yellow center lines, and patches of the far lane, non-drivable. The training roads were all German, where permanent lines are normally white, so this is a likely cause, but it was not tested.
+- This is one short, sunny drive. It shows that the pipeline works with another car and camera, not how accurate it is in general.
