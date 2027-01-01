@@ -109,6 +109,8 @@ To make it, follow the Argoverse steps in [ros2/README.md](ros2/README.md) up to
 .venv/bin/python tools/make_demo.py --argoverse data/argoverse --checkpoint large_best.pt --out outputs/demo_argoverse.mp4
 ```
 
+The tool writes an older MPEG-4 format that most browsers cannot play. The copy in `docs/` was converted to H.264.
+
 ## Folders
 
 | Folder | What is in it |
