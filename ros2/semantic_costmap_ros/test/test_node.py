@@ -18,6 +18,7 @@ from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 
 from costmap.mapping import Grid
 from costmap.pipeline import Camera, Pipeline
+from costmap.slot import EMPTY
 from semantic_costmap_ros.convert import CORE_TO_OPTICAL, OCCUPANCY, matrix
 from semantic_costmap_ros.node import CostmapNode
 
@@ -45,6 +46,22 @@ def test_quaternion_and_axes():
     np.testing.assert_allclose(matrix(quarter) @ [1, 0, 0, 1], [1, 3, 3], atol=1e-12)
     np.testing.assert_array_equal(CORE_TO_OPTICAL @ [1, 0, 0], [0, 0, 1])  # forward is +z
     assert OCCUPANCY[[0, 220, 254, 255]].tolist() == [0, 87, 100, -1]
+
+
+def test_no_calibration_means_no_map_and_not_fresh(ros):
+    node = CostmapNode(parameter_overrides=[
+        Parameter("model", value="small"), Parameter("stale_seconds", value=60.0)])
+    try:
+        node.slot.put((Image(), PointCloud2(), time.perf_counter()))  # camera_info never came
+        end = time.time() + 10
+        while node.slot.box is not EMPTY:
+            assert time.time() < end, "the worker never took the frame"
+            time.sleep(0.01)
+    finally:
+        node.close()  # waits for the worker to finish the frame
+    assert node.error is None
+    assert node.ages == []
+    assert not node.watchdog.fresh()
 
 
 def test_map_matches_the_core_and_goes_stale(ros):

@@ -95,6 +95,9 @@ class CostmapNode(Node):
         try:
             while (item := self.slot.get()) is not STOP:
                 image, points, arrival = item
+                if self.info is None:  # no map, so the watchdog must not be fed
+                    self.get_logger().warning("waiting for camera_info", throttle_duration_sec=2.0)
+                    continue
                 try:
                     self.update(image, points)
                 except TransformException as error:
@@ -108,9 +111,6 @@ class CostmapNode(Node):
             rclpy.try_shutdown(context=self.context)
 
     def update(self, image, cloud):
-        if self.info is None:
-            self.get_logger().warning("waiting for camera_info", throttle_duration_sec=2.0)
-            return
         camera_frame, seen = image.header.frame_id, Time.from_msg(image.header.stamp)
         # The car moves between the scan and the picture, so go through the fixed map frame.
         to_optical = matrix(self.buffer.lookup_transform_full(
