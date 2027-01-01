@@ -98,9 +98,9 @@ The weights are saved as `models/large_best.pt` in the training notebook's outpu
 
 It was also tried on a drive from a second dataset, [Argoverse 2](https://www.argoverse.org/), without retraining: 97.7% of the cells it called road were inside the street map's drivable area. It was weaker around America's yellow center lines. Details: [docs/RESULTS.md](docs/RESULTS.md).
 
-[![Camera, network labels and costmap on a Pittsburgh street. Click for the video.](docs/demo_argoverse.jpg)](docs/demo_argoverse.mp4)
+![Camera, network labels and costmap on a Pittsburgh street](docs/demo_argoverse.webp)
 
-*Click for the 16-second video, recorded live with the threaded replay (not the ROS 2 node). In this run the 95th percentile map age was 193 ms and 5 of 157 frames were dropped. Data (c) 2021 Argo AI, LLC ([Argoverse 2](https://www.argoverse.org/)), modified. Video and picture: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).*
+*A 16-second drive at real speed ([full-quality MP4, 8.5 MB](https://github.com/jayceeasparagus/realtime-semantic-costmap/raw/main/docs/demo_argoverse.mp4)), recorded live with the threaded replay (not the ROS 2 node). In this run the 95th percentile map age was 193 ms and 5 of 157 frames were dropped. Data (c) 2021 Argo AI, LLC ([Argoverse 2](https://www.argoverse.org/)), modified. Video: [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).*
 
 To make it, follow the Argoverse steps in [ros2/README.md](ros2/README.md) up to the download (ROS is not needed), then:
 
@@ -134,4 +134,4 @@ The tool writes an older MPEG-4 format that most browsers cannot play. The copy 
 
 Data: [Audi A2D2](https://a2d2-dataset.github.io/), [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/). No A2D2 files are included here. The map in `docs/demo.gif` was computed from its recordings.
 
-Second dataset: [Argoverse 2](https://www.argoverse.org/), (c) 2021 Argo AI, LLC, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). `docs/demo_argoverse.mp4` and `docs/demo_argoverse.jpg` show its camera images with labels and a map added, so they are shared under the same license, for non-commercial use.
+Second dataset: [Argoverse 2](https://www.argoverse.org/), (c) 2021 Argo AI, LLC, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). `docs/demo_argoverse.mp4` and `docs/demo_argoverse.webp` show its camera images with labels and a map added, so they are shared under the same license, for non-commercial use.
