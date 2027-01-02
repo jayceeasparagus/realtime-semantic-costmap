@@ -15,7 +15,7 @@ Callbacks only store the newest picture and scan. A worker thread does the slow 
 
 ## Build and run
 
-From the repo folder, with the main README's `.venv` installed:
+From the repo folder, with the main README's `.venv` installed and active:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -23,18 +23,18 @@ colcon build --base-paths ros2
 source install/setup.bash
 ros2 launch semantic_costmap_ros costmap.launch.py \
     params:=ros2/semantic_costmap_ros/config/a2d2.yaml \
-    checkpoint:=large_best.pt python:=$PWD/.venv/bin/python
+    checkpoint:=large_best.pt python:=$(which python)
 ```
 
 In a second terminal, play a bag: `ros2 bag play my_bag`. The bag tools make one from a recording:
 
 ```bash
-.venv/bin/python ros2/make_a2d2_bag.py --drive drive --poses poses.csv --calibration cams_lidars.json --out my_bag
+python ros2/make_a2d2_bag.py --drive drive --poses poses.csv --calibration cams_lidars.json --out my_bag
 
 # Argoverse 2: about 200 MB, read its terms first
-.venv/bin/pip install pyarrow
-.venv/bin/python tools/get_argoverse.py --accept-terms --out data/argoverse
-.venv/bin/python ros2/make_argoverse_bag.py --recording data/argoverse --out argoverse_bag
+pip install -e ".[argoverse]"
+python -m tools.get_argoverse --accept-terms --out data/argoverse
+python ros2/make_argoverse_bag.py --recording data/argoverse --out argoverse_bag
 ```
 
 `step_bag.py` plays a bag one frame at a time and saves the last map. `score_argoverse.py` compares that map with the street map.
@@ -52,7 +52,7 @@ The node assumes a mostly flat road: it uses the car's position and heading, not
 
 ```bash
 cd ros2/semantic_costmap_ros
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=$PWD:$PWD/../../src:$PYTHONPATH ../../.venv/bin/python -m pytest test
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=$PWD:$PYTHONPATH python -m pytest test
 ```
 
 ## Credit

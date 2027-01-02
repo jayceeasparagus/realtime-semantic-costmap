@@ -1,12 +1,9 @@
 import io
-import sys
-from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-import prepare_a2d2 as prep  # noqa: E402
+from tools import prepare_a2d2 as prep
 
 
 def to_png(array):

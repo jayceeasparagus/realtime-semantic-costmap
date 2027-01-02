@@ -2,6 +2,10 @@
 
 import numpy as np
 
+# The core uses +x forward, +y left, +z up. Camera (optical) axes are +z forward,
+# +x right, +y down. This turns core axes into optical axes.
+CORE_TO_OPTICAL = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]], dtype=np.float64)
+
 
 def project_points(points, camera_matrix, width, height, min_depth=0.1):
     """Project A2D2 camera-frame points (+x forward, +y left, +z up).

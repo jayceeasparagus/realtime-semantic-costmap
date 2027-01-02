@@ -4,17 +4,13 @@ Needs pyarrow to read the files. The data is (c) 2021 Argo AI, LLC, CC BY-NC-SA 
 """
 
 import argparse
-import sys
 from pathlib import Path
 
 import numpy as np
 import pyarrow.feather as feather
+from bag import Bag, transform
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
-from bag import Bag, transform  # noqa: E402
-from tools.load_argoverse import (  # noqa: E402
-    Lens, files, positions, rotations, scan_points, start_position)
+from costmap.datasets.argoverse import Lens, files, positions, rotations, scan_points, start_position
 
 
 def main():
@@ -38,7 +34,8 @@ def main():
                 # Argoverse already gives its points in the car's frame.
                 transform("base_link", "lidar", np.eye(3), (0, 0, 0))], int(times[keep[0]]))
     # Everything in time order, positions first.
-    events = sorted([(int(times[i]), 0, i) for i in keep] + [(t, 1, t) for t in scans] + [(t, 2, t) for t in pictures])
+    events = sorted([(int(times[i]), 0, i) for i in keep]
+                    + [(t, 1, t) for t in scans] + [(t, 2, t) for t in pictures])
     for now, kind, key in events:
         if kind == 0:
             bag.pose(turns[key], places[key], now)

@@ -1,7 +1,6 @@
 import numpy as np
-import pytest
+from PIL import Image
 
-pytest.importorskip("cv2")
 from costmap.mapping import LETHAL, Grid
 from tools.make_demo import OBSTACLE, SIDE_PIXELS, GifWriter, draw_map, visible_update
 
@@ -22,9 +21,7 @@ def test_map_picture_has_north_up_and_east_right():
 
 
 def test_gif_keeps_real_speed(tmp_path):
-    from PIL import Image
-
-    writer = GifWriter(tmp_path / "a.gif", rate=30)
+    writer = GifWriter(tmp_path / "a.gif")
     for shade in range(30):
         writer.write(np.full((96, 96, 3), shade * 8, np.uint8))
     writer.release()

@@ -6,21 +6,15 @@ with a freeze. The freeze is simulated: the model thread sleeps.
 
 import argparse
 import json
-import sys
 import time
 from pathlib import Path
 
 import numpy as np
-import torch
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
-from costmap.live import run_live  # noqa: E402
-from costmap.mapping import Grid  # noqa: E402
-from costmap.models import MODELS  # noqa: E402
-from costmap.pipeline import Camera, Pipeline  # noqa: E402
-from costmap.watchdog import Watchdog  # noqa: E402
-from tools.run_live import load_drive  # noqa: E402
+from costmap.live import run_live
+from costmap.pipeline import Pipeline
+from costmap.watchdog import Watchdog
+from tools.common import GRID, add_replay_options, load_replay
 
 
 class FreezingPipeline(Pipeline):
@@ -39,13 +33,7 @@ class FreezingPipeline(Pipeline):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--drive", type=Path, required=True)
-    parser.add_argument("--poses", type=Path, required=True)
-    parser.add_argument("--calibration", type=Path, required=True)
-    parser.add_argument("--model", choices=MODELS, default="large")
-    parser.add_argument("--checkpoint", type=Path, help="leave out to use untrained weights")
-    parser.add_argument("--frames", type=int, default=600)
-    parser.add_argument("--threads", type=int, default=4)
+    add_replay_options(parser)
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--stale-ms", type=float, default=300)
     parser.add_argument("--freeze-at", type=float, default=8, help="seconds into the drive")
@@ -53,20 +41,11 @@ def main():
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
 
-    torch.set_num_threads(args.threads)
-    camera = Camera.from_a2d2(json.loads(args.calibration.read_text())["cameras"]["front_center"])
-    model = MODELS[args.model]()
-    if args.checkpoint:
-        model.load_state_dict(torch.load(args.checkpoint, map_location="cpu", weights_only=True)["weights"])
-    frames = load_drive(args.drive, args.poses, args.frames)
-    grid, limit, results = Grid(-50, 150, -100, 100), args.stale_ms / 1000, []
-    warm = Pipeline(model, camera, grid)
-    for frame in frames[:10]:
-        warm.process(frame.image, frame.points, frame.pose, frame.timestamp)
-
+    model, camera, frames = load_replay(args)
+    limit, results = args.stale_ms / 1000, []
     for number in range(args.rounds):
         for seconds in (0, args.freeze_for):
-            pipeline = FreezingPipeline(model, camera, grid)
+            pipeline = FreezingPipeline(model, camera, GRID)
             pipeline.freeze(args.freeze_at, seconds)
             with Watchdog(limit) as dog:
                 report = run_live(pipeline, frames, watchdog=dog)

@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+import torch
 
 from costmap.lookup import lookup_points
 from costmap.mapping import LETHAL, UNKNOWN, GlobalMap, Grid, frame_classes
@@ -17,7 +18,6 @@ def cost_at(world, x, y):
 
 @pytest.mark.parametrize("shape", [(320, 512), (80, 128)])
 def test_lookup_equals_full_enlargement(shape):
-    torch = pytest.importorskip("torch")
     rng = np.random.default_rng(0)
     small = torch.from_numpy(rng.random((5, *shape), np.float32)).softmax(0)
     full = torch.nn.functional.interpolate(small[None], (1208, 1920), mode="bilinear")[0].numpy()

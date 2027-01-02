@@ -115,10 +115,17 @@ class CostmapNet(nn.Module):
 
 MODELS = {
     "unet": UNet,
-    "unet24": partial(UNet, base=24),
     "unet16": partial(UNet, base=16),
-    "unet8": partial(UNet, base=8),
     "small": partial(CostmapNet, widths=(16, 32, 64, 128), depth=(2, 3, 4)),
     "medium": partial(CostmapNet, widths=(24, 64, 128, 224), depth=(2, 4, 6)),
     "large": partial(CostmapNet, widths=(32, 96, 192, 320), depth=(3, 5, 7)),
 }
+
+
+def load_model(name, checkpoint=None):
+    """Build a network, with trained weights if a checkpoint is given."""
+    model = MODELS[name]()
+    if checkpoint:
+        saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
+        model.load_state_dict(saved["weights"])
+    return model.eval()

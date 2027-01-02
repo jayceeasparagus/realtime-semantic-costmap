@@ -4,33 +4,28 @@ The bag holds A2D2 images and points, so keep it private.
 """
 
 import argparse
-import json
-import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
+from bag import Bag, transform
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT), str(ROOT / "ros2/semantic_costmap_ros")]
-from bag import Bag, transform  # noqa: E402
-from costmap.pipeline import Camera  # noqa: E402
-from semantic_costmap_ros.convert import CORE_TO_OPTICAL  # noqa: E402
+from costmap.datasets.a2d2 import load_camera, load_drive
+from costmap.projection import CORE_TO_OPTICAL
+
 
 def main():
-    from tools.run_live import load_drive
-
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--drive", type=Path, required=True)
     parser.add_argument("--poses", type=Path, required=True)
     parser.add_argument("--calibration", type=Path, required=True)
     parser.add_argument("--frames", type=int, default=150, help="each frame takes about 7 MB at full size")
     parser.add_argument("--scale", type=float, default=0.5,
-                        help="picture size; smaller messages are much faster, and the network shrinks them anyway")
+                        help="picture size; smaller messages are much faster")
     parser.add_argument("--out", type=Path, required=True, help="a new folder")
     args = parser.parse_args()
 
-    camera = Camera.from_a2d2(json.loads(args.calibration.read_text())["cameras"]["front_center"])
+    camera = load_camera(args.calibration)
     frames, bag = load_drive(args.drive, args.poses, args.frames), Bag(args.out)
     turn, position = camera.to_car[:, :3], camera.to_car[:, 3]
     size = round(camera.width * args.scale), round(camera.height * args.scale)

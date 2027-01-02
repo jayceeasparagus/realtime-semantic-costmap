@@ -2,6 +2,8 @@
 
 Every number here was measured. The model was chosen on the validation drives **before** the test drives were scored.
 
+Targets, set before training: within 3 points of the U-Net's image navigation mIoU, 10 map updates per second, and a p95 map age under 100 ms.
+
 ## Validation (4,974 frames, October 16 drives)
 
 Map mIoU is agreement with a map built from the human image labels, not accuracy against a surveyed map.

@@ -6,15 +6,12 @@ no cars or poles, so obstacles are only counted, not scored.
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
-from tools.load_argoverse import start_position  # noqa: E402
+from costmap.datasets.argoverse import start_position
 
 COLORS = {-1: (32, 34, 38), 0: (60, 160, 90), 87: (235, 160, 60), 100: (205, 60, 60)}  # RGB
 
@@ -23,7 +20,8 @@ def drivable(recording, shape, x_min, y_min, cell):
     """True for cells whose center is inside the street map's drivable area."""
     street = json.loads(next((recording / "map").glob("log_map_archive_*.json")).read_text())
     start, mask = start_position(recording), np.zeros(shape, np.uint8)
-    corners = [np.array([[p["x"], p["y"]] for p in area["area_boundary"]]) for area in street["drivable_areas"].values()]
+    corners = [np.array([[p["x"], p["y"]] for p in area["area_boundary"]])
+               for area in street["drivable_areas"].values()]
     pixels = [np.rint((c - start[:2] - [x_min, y_min]) / cell - 0.5).astype(np.int32) for c in corners]
     for outline in pixels:
         cv2.fillPoly(mask, [outline], 1)
@@ -42,10 +40,12 @@ def main():
     street, outlines = drivable(args.recording, costs.shape, *place)
     road, side, known = costs == 0, costs == 87, costs >= 0
     flat = road | side
-    print(f"known cells {known.sum()}: road {road.sum()}, non-drivable {side.sum()}, obstacle {(costs == 100).sum()}")
+    print(f"known cells {known.sum()}: road {road.sum()}, non-drivable {side.sum()}, "
+          f"obstacle {(costs == 100).sum()}")
     print(f"of cells called road, inside the street map's drivable area: {100 * street[road].mean():.1f}%")
     print(f"of flat cells inside the drivable area, called road: {100 * road[flat & street].mean():.1f}%")
-    print(f"of flat cells outside the drivable area, called non-drivable: {100 * side[flat & ~street].mean():.1f}%")
+    print("of flat cells outside the drivable area, called non-drivable: "
+          f"{100 * side[flat & ~street].mean():.1f}%")
     print(f"for comparison, share of flat cells inside the drivable area: {100 * street[flat].mean():.1f}%")
     if args.picture:
         picture = np.zeros((*costs.shape, 3), np.uint8)

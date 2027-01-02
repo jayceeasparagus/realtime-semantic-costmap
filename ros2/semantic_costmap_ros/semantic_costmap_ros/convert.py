@@ -5,10 +5,6 @@ import array
 import numpy as np
 from nav_msgs.msg import OccupancyGrid
 
-# ROS cameras look along +z with +x right and +y down. The core uses +x forward,
-# +y left, +z up. This turns core axes into ROS camera axes.
-CORE_TO_OPTICAL = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]], dtype=np.float64)
-
 # Map cost 0-254 becomes 0-100, and unknown (255) becomes -1.
 OCCUPANCY = np.append(np.rint(np.arange(255) * 100 / 254), -1).astype(np.int8)
 

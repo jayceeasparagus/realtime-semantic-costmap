@@ -1,6 +1,8 @@
 # Real-Time Semantic Costmap
 
-A camera labels the road scene, LiDAR gives the distances, and together they build a top-down map of where a vehicle can drive. It runs on a laptop CPU, keeping up with a recorded drive replayed at camera speed.
+[![Tests](https://github.com/jayceeasparagus/realtime-semantic-costmap/actions/workflows/test.yml/badge.svg)](https://github.com/jayceeasparagus/realtime-semantic-costmap/actions/workflows/test.yml)
+
+A camera labels the road scene, LiDAR gives the distances, and together they build a top-down map of where a vehicle can drive. It runs on a laptop CPU. On a recorded drive replayed at 30 frames per second, the map stays about 0.1 s behind the camera by skipping the 30-36% of frames the network has no time for.
 
 ![The costmap growing as the car drives down a street and turns left](docs/demo.gif)
 
@@ -8,7 +10,7 @@ A camera labels the road scene, LiDAR gives the distances, and together they bui
 
 - **Own network:** a 1.34M-parameter segmentation model, designed here and trained from scratch on [A2D2](https://a2d2-dataset.github.io/)
 - **Near U-Net accuracy, much faster:** 84.4% navigation mIoU on the test drives, against 86.7% for a 7.76M-parameter U-Net trained the same way
-- **Stays current:** three threads and a newest-frame slot, so the map does not fall behind when the model is slower than the camera
+- **Stays current:** a newest-frame slot drops old frames when the model is slower than the camera. Processing every frame instead left the map 7 to 11 seconds behind
 
 ## How it works
 
@@ -44,7 +46,7 @@ Test drives are from days the networks never trained on. Map mIoU is agreement w
 | Map age, 95th percentile | 395-406 ms | 89-117 ms |
 | Camera frames dropped | 89-90% | 30-36% |
 
-Speed: Core Ultra 9 288V laptop, WSL, 4 model threads, plugged in, 600 frames, two runs for the U-Net and three for this network. Two of the three runs met the 100 ms target. All results, including the smaller models: [docs/RESULTS.md](docs/RESULTS.md).
+Speed: Core Ultra 9 288V laptop, WSL, 4 model threads, plugged in, 600 frames, two runs for the U-Net and three for this network. Two of the three runs met the 100 ms target. The gain comes from the small network and the newest-frame slot; giving the map its own thread showed no clear speedup. All results, including the smaller models: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Run it
 
@@ -52,11 +54,12 @@ Linux or WSL, with Python 3.12 or newer:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt   # about 5 GB, mostly PyTorch
-.venv/bin/python -m pytest
+source .venv/bin/activate
+pip install -e ".[dev]"   # about 5 GB, mostly PyTorch
+pytest
 ```
 
-The tests need no dataset. The live replay needs four things that are not in this repo:
+The tests need no dataset. The live replay needs three things that are not in this repo:
 
 - **A drive:** camera images, LiDAR and bus signals from A2D2's August 10, 2018 recording, as `drive/camera`, `drive/lidar`, `drive/metadata` (the camera JSON files) and `drive/bus.json`
 - **Calibration:** A2D2's `cams_lidars.json`
@@ -64,37 +67,38 @@ The tests need no dataset. The live replay needs four things that are not in thi
 
 ```bash
 # 1. Work out the car's position at each frame
-.venv/bin/python tools/build_poses.py --bus drive/bus.json --camera-info drive/metadata --out poses.csv
+python -m tools.build_poses --bus drive/bus.json --camera-info drive/metadata --out poses.csv
 
 # 2. Replay at camera speed and measure
-.venv/bin/python tools/run_live.py --drive drive --poses poses.csv --calibration cams_lidars.json \
+python -m tools.run_live --drive drive --poses poses.csv --calibration cams_lidars.json \
     --model large --checkpoint large_best.pt
 
-# 3. Record a video
-.venv/bin/python tools/make_demo.py --drive drive --poses poses.csv --calibration cams_lidars.json \
-    --checkpoint large_best.pt --out outputs/demo.mp4
+# 3. Record the map as a GIF
+python -m tools.make_demo --drive drive --poses poses.csv --calibration cams_lidars.json \
+    --checkpoint large_best.pt --out outputs/demo.gif
 ```
+
+`python -m tools.run_freeze` takes the same options as step 2 and runs the watchdog test.
 
 ### Train the network
 
-Training runs on a free Kaggle GPU. These commands write two private notebooks and send them to Kaggle. Sign in first with `.venv/bin/kaggle auth login`, and replace `YOUR_NAME` with your Kaggle user name.
+Training runs on a free Kaggle GPU, in the notebooks under `training/kaggle/`. They download this repo and run `training/train.py`.
 
 ```bash
-# 1. Prepare A2D2 (runs on Kaggle; let it finish before step 2)
-.venv/bin/python tools/build_data_notebook.py --owner YOUR_NAME
-.venv/bin/kaggle kernels push -p outputs/kaggle_data
+pip install -e ".[kaggle]"
+kaggle auth login
+sed -i "s/YOUR_NAME/your-kaggle-name/" training/kaggle/*/kernel-metadata.json
 
-# 2. Train with the settings used for the results above
-.venv/bin/python tools/build_train_notebook.py --owner YOUR_NAME --models large \
-    -- --epochs 40 --frames-per-epoch 6000 --validate-every 2
-.venv/bin/kaggle kernels push -p outputs/kaggle_train --accelerator NvidiaTeslaT4
+kaggle kernels push -p training/kaggle/prepare   # let each one finish before the next
+kaggle kernels push -p training/kaggle/train --accelerator NvidiaTeslaT4
+kaggle kernels push -p training/kaggle/score --accelerator NvidiaTeslaT4
 ```
 
-The weights are saved as `models/large_best.pt` in the training notebook's output.
+The weights are saved as `models/large_best.pt` in the training notebook's output. [docs/DATA.md](docs/DATA.md) describes the data and the split.
 
 ## ROS 2
 
-[ros2/](ros2/README.md) has a ROS 2 Jazzy node that reads camera, LiDAR and position topics and publishes a `nav_msgs/OccupancyGrid`. Each vehicle gets its own settings file.
+[ros2/](ros2/README.md) has a ROS 2 Jazzy node that reads camera, LiDAR and position topics and publishes a `nav_msgs/OccupancyGrid`. Each vehicle gets its own settings file. The node made about 9-14 maps per second with a p95 map age of 124-217 ms, so it is slower than the plain replay and misses the 100 ms target.
 
 It was also tried on a drive from a second dataset, [Argoverse 2](https://www.argoverse.org/), without retraining: 97.7% of the cells it called road were inside the street map's drivable area. It was weaker around America's yellow center lines. Details: [docs/RESULTS.md](docs/RESULTS.md).
 
@@ -105,8 +109,8 @@ It was also tried on a drive from a second dataset, [Argoverse 2](https://www.ar
 To make it, follow the Argoverse steps in [ros2/README.md](ros2/README.md) up to the download (ROS is not needed), then:
 
 ```bash
-.venv/bin/pip install pyarrow pyyaml
-.venv/bin/python tools/make_demo.py --argoverse data/argoverse --checkpoint large_best.pt --out outputs/demo_argoverse.mp4
+pip install -e ".[argoverse]"
+python -m tools.make_demo --argoverse data/argoverse --checkpoint large_best.pt --out outputs/demo_argoverse.mp4
 ```
 
 The tool writes an older MPEG-4 format that most browsers cannot play. The copy in `docs/` was converted to H.264.
@@ -116,12 +120,12 @@ The tool writes an older MPEG-4 format that most browsers cannot play. The copy 
 | Folder | What is in it |
 |---|---|
 | `src/costmap/` | The core: network, LiDAR projection, lookup, map, live threads |
-| `training/` | Training and scoring |
-| `tools/` | Data preparation, Kaggle notebooks, live timing, demo video |
+| `training/` | Training, scoring and the Kaggle notebooks |
+| `tools/` | Data preparation, live timing, demo recording |
 | `ros2/` | ROS 2 node, settings and bag tools |
 | `tests/` | Automatic checks |
 | `splits/` | Which drives are used for training, validation and testing |
-| `docs/` | Plan, network explanation, results |
+| `docs/` | Data, network explanation, results |
 
 ## Limits
 
@@ -129,8 +133,11 @@ The tool writes an older MPEG-4 format that most browsers cannot play. The copy 
 - One front camera, trained on German roads only. The live timings above come from one 20-second drive.
 - The car's position comes from speed and turn rate, so it drifts over long drives.
 - Static obstacles are the weakest map class (68.9% IoU, against 76.0% for the U-Net).
+- Moving objects leave a short trail on the map until they are forgotten.
 
-## Credit
+## License and credit
+
+The code is under the [MIT License](LICENSE). The demo files in `docs/` come from the datasets below and keep their licenses.
 
 Data: [Audi A2D2](https://a2d2-dataset.github.io/), [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/). No A2D2 files are included here. The map in `docs/demo.gif` was computed from its recordings.
 

@@ -1,21 +1,18 @@
 """Read an Argoverse 2 recording from tools/get_argoverse.py. No ROS needed.
 
-Needs pyarrow and pyyaml. The data is (c) 2021 Argo AI, LLC, CC BY-NC-SA 4.0.
+Needs the "argoverse" extra (pyarrow and pyyaml). The data is (c) 2021 Argo AI, LLC, CC BY-NC-SA 4.0.
 """
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import cv2
 import numpy as np
 import pyarrow.feather as feather
+import yaml
 
 from costmap.mapping import Grid, MapSettings
 from costmap.pipeline import Camera
-
-SETTINGS = Path(__file__).resolve().parents[1] / "ros2/semantic_costmap_ros/config/argoverse2.yaml"
-# Turns the core's axes (+x forward, +y left, +z up) into camera axes (+z forward, +x right, +y down).
-CORE_TO_OPTICAL = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]], dtype=np.float64)
+from costmap.projection import CORE_TO_OPTICAL
 
 
 def rotations(table):
@@ -47,7 +44,9 @@ class Lens:
             return table.slice(table["sensor_name"].to_pylist().index(camera), 1)
 
         lens, mount = row("intrinsics"), row("egovehicle_SE3_sensor")
-        get = lambda name: lens[name][0].as_py()  # noqa: E731
+        def get(name):
+            return lens[name][0].as_py()
+
         matrix = np.array([[get("fx_px"), 0, get("cx_px")], [0, get("fy_px"), get("cy_px")], [0, 0, 1]])
         bend = np.array([get("k1"), get("k2"), 0, 0, get("k3")])
         self.matrix = matrix.copy()
@@ -73,11 +72,12 @@ def scan_points(path):
     return np.column_stack([scan[axis].to_numpy() for axis in "xyz"]).astype(np.float64)
 
 
-def load_argoverse(recording, camera="ring_front_center"):
-    """Everything the live replay needs: (frames, Camera, Grid, MapSettings)."""
-    import yaml
+def load_argoverse(recording, settings, camera="ring_front_center"):
+    """Everything the live replay needs: (frames, Camera, Grid, MapSettings).
 
-    wanted = yaml.safe_load(SETTINGS.read_text())["semantic_costmap"]["ros__parameters"]
+    `settings` is the ROS 2 node's settings file, so both use the same values.
+    """
+    wanted = yaml.safe_load(settings.read_text())["semantic_costmap"]["ros__parameters"]
     top, left, height, width = wanted["crop"]
     lens = Lens(recording, camera)
     poses = feather.read_table(recording / "city_SE3_egovehicle.feather")

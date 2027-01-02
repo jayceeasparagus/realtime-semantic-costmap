@@ -9,6 +9,7 @@ import os
 import sys
 import threading
 import time
+from collections import deque
 
 # PyTorch's helper threads should sleep while they wait, not spin, because the ROS
 # threads need the CPU too. This must be set before PyTorch loads.
@@ -29,11 +30,12 @@ from std_msgs.msg import Bool
 from tf2_ros import Buffer, TransformException, TransformListener
 
 from costmap.mapping import Grid, MapSettings
-from costmap.models import MODELS
+from costmap.models import load_model
 from costmap.pipeline import Camera, Pipeline
+from costmap.projection import CORE_TO_OPTICAL
 from costmap.slot import NewestFrameSlot
 from costmap.watchdog import Watchdog
-from semantic_costmap_ros.convert import CORE_TO_OPTICAL, image_array, matrix, occupancy
+from semantic_costmap_ros.convert import image_array, matrix, occupancy
 
 STOP = object()
 
@@ -41,49 +43,62 @@ STOP = object()
 class CostmapNode(Node):
     def __init__(self, **options):
         super().__init__("semantic_costmap", **options)
-        value = lambda name, default: self.declare_parameter(name, default).value  # noqa: E731
-        self.map_frame, self.base_frame = value("map_frame", "map"), value("base_frame", "base_link")
+        self.read_settings()
+        self.slot, self.info, self.pipeline = NewestFrameSlot(), None, None
+        self.ages = deque(maxlen=1000)  # limited, because the node may run for days
+        self.maps, self.error = 0, None
+        self.connect_topics()
+        self.watchdog = Watchdog(self.param("stale_seconds", 0.3), self.on_fresh)
+        self.on_fresh(False)
+        self.watchdog.start()
+        self.worker = threading.Thread(target=self.work, daemon=True)
+        self.worker.start()
+
+    def param(self, name, default):
+        return self.declare_parameter(name, default).value
+
+    def read_settings(self):
+        self.map_frame = self.param("map_frame", "map")
+        self.base_frame = self.param("base_frame", "base_link")
         # Part of the image to use: top, left, height, width. Zero size means all of it.
-        self.crop = value("crop", [0, 0, 0, 0])
-        self.tf_wait = Duration(seconds=value("tf_wait_seconds", 0.1))
-        self.grid = Grid(*value("map_x", [-50.0, 150.0]), *value("map_y", [-100.0, 100.0]),
-                         value("cell", 0.2))
+        self.crop = self.param("crop", [0, 0, 0, 0])
+        self.tf_wait = Duration(seconds=self.param("tf_wait_seconds", 0.1))
+        self.grid = Grid(*self.param("map_x", [-50.0, 150.0]), *self.param("map_y", [-100.0, 100.0]),
+                         self.param("cell", 0.2))
         # Heights are measured in base_frame, so they depend on where its origin is.
         self.settings = MapSettings(
-            tuple(value("label_height", [-1.5, 2.0])), tuple(value("obstacle_height", [-0.45, 1.5])),
-            value("min_confidence", 0.5), value("moving_seconds", 2.0))
-        torch.set_num_threads(value("threads", 4))
-        self.model = MODELS[value("model", "large")]()
-        checkpoint = value("checkpoint", "")
-        if checkpoint:
-            self.model.load_state_dict(
-                torch.load(checkpoint, map_location="cpu", weights_only=True)["weights"])
-        else:
+            label_height=tuple(self.param("label_height", [-1.5, 2.0])),
+            obstacle_height=tuple(self.param("obstacle_height", [-0.45, 1.5])),
+            min_confidence=self.param("min_confidence", 0.5),
+            moving_seconds=self.param("moving_seconds", 2.0))
+        torch.set_num_threads(self.param("threads", 4))
+        checkpoint = self.param("checkpoint", "")
+        if not checkpoint:
             self.get_logger().warning("no checkpoint given: the labels will be meaningless")
+        self.model = load_model(self.param("model", "large"), checkpoint)
         # The first model call is slow, so do it before real data arrives.
         with torch.inference_mode():
-            self.model.eval()(torch.zeros(1, 3, 320, 512))
+            self.model(torch.zeros(1, 3, 320, 512))
 
-        self.slot, self.info, self.pipeline = NewestFrameSlot(), None, None
-        self.ages, self.error = [], None
+    def connect_topics(self):
+        # "Latched": a subscriber that joins late still gets the last message.
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.map_publisher = self.create_publisher(OccupancyGrid, "~/costmap", latched)
         self.fresh_publisher = self.create_publisher(Bool, "~/fresh", latched)
         self.buffer = Buffer()
         self.listener = TransformListener(self.buffer, self)
-        sensors = QoSProfile(depth=5, reliability=ReliabilityPolicy.RELIABLE if value("reliable", False)
-                             else ReliabilityPolicy.BEST_EFFORT)
+        reliable = self.param("reliable", False)
+        sensors = QoSProfile(
+            depth=5, reliability=ReliabilityPolicy.RELIABLE if reliable else ReliabilityPolicy.BEST_EFFORT)
         self.create_subscription(CameraInfo, "camera_info", self.on_info, sensors)
         self.pair = message_filters.ApproximateTimeSynchronizer(
             [message_filters.Subscriber(self, Image, "image", qos_profile=sensors),
              message_filters.Subscriber(self, PointCloud2, "points", qos_profile=sensors)],
-            queue_size=5, slop=value("max_time_gap", 0.05))
-        self.pair.registerCallback(lambda image, points: self.slot.put((image, points, time.perf_counter())))
-        self.watchdog = Watchdog(value("stale_seconds", 0.3), self.on_fresh)
-        self.on_fresh(False)
-        self.watchdog.__enter__()
-        self.worker = threading.Thread(target=self.work, daemon=True)
-        self.worker.start()
+            queue_size=5, slop=self.param("max_time_gap", 0.05))
+        self.pair.registerCallback(self.on_pair)
+
+    def on_pair(self, image, points):
+        self.slot.put((image, points, time.perf_counter()))
 
     def on_info(self, message):
         self.info = message
@@ -103,6 +118,7 @@ class CostmapNode(Node):
                 except TransformException as error:
                     self.get_logger().warning(f"frame skipped: {error}", throttle_duration_sec=2.0)
                     continue
+                self.maps += 1
                 self.ages.append(time.perf_counter() - arrival)
                 self.watchdog.feed(arrival)
         except Exception as error:  # end the program instead of publishing nothing forever
@@ -147,7 +163,7 @@ class CostmapNode(Node):
     def close(self):
         self.slot.put(STOP)
         self.worker.join()
-        self.watchdog.__exit__(None)
+        self.watchdog.stop()
 
 
 def main():
@@ -162,7 +178,7 @@ def main():
         pass
     node.close()
     if node.ages:
-        print(f"{len(node.ages)} maps, {node.slot.dropped} frames dropped, median map age "
+        print(f"{node.maps} maps, {node.slot.dropped} frames dropped. Last {len(node.ages)} maps: median age "
               f"{np.median(node.ages) * 1000:.0f} ms, p95 {np.percentile(node.ages, 95) * 1000:.0f} ms")
     if node.error:
         raise node.error

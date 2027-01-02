@@ -8,25 +8,22 @@ The map reference comes from the human image labels, so the map score is
 import argparse
 import io
 import json
-import sys
-import zipfile
 from pathlib import Path
 
 import numpy as np
 import torch
 from torch.utils.data import DataLoader, Dataset
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
-from costmap.classes import IGNORE  # noqa: E402
-from costmap.lookup import lookup_points  # noqa: E402
-from costmap.mapping import Grid, frame_classes  # noqa: E402
-from costmap.models import MODELS  # noqa: E402
-from costmap.pipeline import Camera  # noqa: E402
-from training.data import Frames  # noqa: E402
-from training.metrics import count_matches, scores_from  # noqa: E402
-from training.train import full_size  # noqa: E402
+from costmap.classes import IGNORE
+from costmap.lookup import lookup_points
+from costmap.mapping import Grid, frame_classes
+from costmap.models import MODELS
+from costmap.pipeline import Camera
+from training.data import Frames
+from training.metrics import count_matches, scores_from
+from training.train import full_size
 
+ROOT = Path(__file__).resolve().parents[1]
 GRID = Grid(0, 50, -20, 20)
 NAMES = ("drivable", "non_drivable", "static_obstacle", "dynamic_obstacle")
 

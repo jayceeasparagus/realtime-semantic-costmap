@@ -7,7 +7,6 @@ so it cannot influence a choice by accident.
 import argparse
 import json
 import math
-import sys
 import time
 from pathlib import Path
 
@@ -16,12 +15,12 @@ import torch
 from torch.nn import functional as F
 from torch.utils.data import DataLoader
 
+from costmap.classes import CLASSES, IGNORE
+from costmap.models import MODELS
+from training.data import Frames, scene_sampler
+from training.metrics import count_matches, loss_function, scores_from
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
-from costmap.classes import CLASSES, IGNORE  # noqa: E402
-from costmap.models import MODELS  # noqa: E402
-from training.data import Frames, scene_sampler  # noqa: E402
-from training.metrics import count_matches, loss_function, scores_from  # noqa: E402
 
 
 def class_weights(dataset, seed, count=560):

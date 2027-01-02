@@ -43,7 +43,10 @@ def main():
         parser.error("read https://www.argoverse.org/about.html, then add --accept-terms")
 
     top = f"datasets/av2/sensor/{args.part}/{args.log}/"
-    time = lambda key: int(Path(key).stem)  # noqa: E731
+
+    def time(key):
+        return int(Path(key).stem)
+
     scans = listing(top + "sensors/lidar/")
     pictures = listing(top + f"sensors/cameras/{args.camera}/")
     if not scans or not pictures:

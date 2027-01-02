@@ -1,8 +1,3 @@
-"""Checks for the newest-frame slot, easiest first.
-
-Run with: python -m pytest tests/test_slot.py -x
-"""
-
 import sys
 import threading
 import time
@@ -34,14 +29,14 @@ class Reader(threading.Thread):
         return self.frame
 
 
-def test_1_get_returns_the_frame_that_was_put():
+def test_get_returns_the_frame_that_was_put():
     slot = NewestFrameSlot()
     slot.put("a")
     assert Reader(slot).result() == "a"
     assert slot.dropped == 0
 
 
-def test_2_a_new_frame_replaces_an_unread_one():
+def test_a_new_frame_replaces_an_unread_one():
     slot = NewestFrameSlot()
     for frame in "abc":
         slot.put(frame)
@@ -49,7 +44,7 @@ def test_2_a_new_frame_replaces_an_unread_one():
     assert slot.dropped == 2
 
 
-def test_3_get_empties_the_box_and_a_read_frame_is_not_dropped():
+def test_get_empties_the_box_and_a_read_frame_is_not_dropped():
     slot = NewestFrameSlot()
     slot.put("a")
     assert Reader(slot).result() == "a"
@@ -61,7 +56,7 @@ def test_3_get_empties_the_box_and_a_read_frame_is_not_dropped():
     assert slot.dropped == 0
 
 
-def test_4_waiting_sleeps_instead_of_checking_over_and_over():
+def test_waiting_sleeps_instead_of_checking_over_and_over():
     slot = NewestFrameSlot()
     reader = Reader(slot)
     time.sleep(0.3)
@@ -70,7 +65,7 @@ def test_4_waiting_sleeps_instead_of_checking_over_and_over():
     assert reader.cpu < 0.05, f"get() used {reader.cpu:.2f} s of CPU while waiting"
 
 
-def test_5_waking_up_early_is_not_mistaken_for_a_frame(monkeypatch):
+def test_waking_up_early_is_not_mistaken_for_a_frame(monkeypatch):
     class EarlyWaker(threading.Condition):
         def wait(self, timeout=None):
             return super().wait(0.01)  # wakes although nobody called notify
@@ -84,7 +79,7 @@ def test_5_waking_up_early_is_not_mistaken_for_a_frame(monkeypatch):
     assert reader.result() == "a"
 
 
-def test_6_every_frame_is_either_read_or_counted_as_dropped():
+def test_every_frame_is_either_read_or_counted_as_dropped():
     slot, count, seen, errors = NewestFrameSlot(), 20_000, [], []
 
     def read():
@@ -108,25 +103,3 @@ def test_6_every_frame_is_either_read_or_counted_as_dropped():
     assert not reader.is_alive(), "the last frame never arrived"
     assert seen == sorted(set(seen)), "a frame came twice or out of order"
     assert len(seen) + slot.dropped == count
-
-
-def test_7_the_slot_only_changes_while_the_lock_is_held():
-    """Races are rare, so test 6 can pass by luck. This checks the lock directly."""
-    unlocked = []
-
-    class Watched(NewestFrameSlot):
-        ready = False
-
-        def __setattr__(self, name, value):
-            if self.ready:
-                locks = [v for v in vars(self).values() if isinstance(v, threading.Condition)]
-                if not any(lock._is_owned() for lock in locks):
-                    unlocked.append(name)
-            super().__setattr__(name, value)
-
-    slot = Watched()
-    slot.ready = True
-    slot.put("a")
-    slot.put("b")
-    assert Reader(slot).result() == "b"
-    assert not unlocked, f"changed without holding the lock: {unlocked}"

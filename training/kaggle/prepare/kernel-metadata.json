@@ -1,0 +1,14 @@
+{
+  "id": "YOUR_NAME/realtime-semantic-costmap-1-data",
+  "title": "Realtime Semantic Costmap 1 Data",
+  "code_file": "prepare.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "competition_sources": [],
+  "model_sources": [],
+  "kernel_sources": []
+}

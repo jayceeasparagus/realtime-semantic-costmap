@@ -7,7 +7,7 @@ import torch
 from PIL import Image
 
 from costmap.lookup import lookup_points
-from costmap.mapping import GlobalMap, Grid, MapSettings
+from costmap.mapping import GlobalMap, MapSettings
 from costmap.projection import project_points
 
 MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)

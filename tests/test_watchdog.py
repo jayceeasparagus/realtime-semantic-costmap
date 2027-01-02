@@ -1,10 +1,10 @@
 import time
 
 import pytest
+from test_live import Fake, drive
 
 from costmap.live import run_live
 from costmap.watchdog import Watchdog
-from test_live import Fake, drive
 
 
 def states(dog):

@@ -10,14 +10,18 @@ It runs in the same process, so it cannot catch the whole program freezing.
 import math
 import threading
 import time
+from collections import deque
 
 
 class Watchdog:
-    """Use as `with Watchdog(0.3) as dog:`. The map counts as stale until the first good one."""
+    """Use as `with Watchdog(0.3) as dog:`, or call start() and stop().
+
+    The map counts as stale until the first good one.
+    """
 
     def __init__(self, limit, on_change=None):
         self.limit, self.on_change = limit, on_change  # seconds; on_change(fresh)
-        self.events = []  # (time, fresh) for every change
+        self.events = deque(maxlen=1000)  # (time, fresh) for the latest changes
         self._arrival = -math.inf  # when the newest mapped frame arrived
         self._closed, self._error = False, None
         self._condition = threading.Condition()
@@ -55,14 +59,25 @@ class Watchdog:
                 except Exception as error:  # keep watching, and raise it at the end
                     self._error = self._error or error
 
-    def __enter__(self):
+    def start(self):
         self._thread.start()
-        return self
 
-    def __exit__(self, kind, *_):
+    def stop(self):
+        """Stop watching. Raises the first error from on_change, if there was one."""
         with self._condition:
             self._closed = True
             self._condition.notify()
         self._thread.join()
-        if self._error and kind is None:
+        if self._error:
             raise self._error
+
+    def __enter__(self):
+        self.start()
+        return self
+
+    def __exit__(self, kind, *_):
+        try:
+            self.stop()
+        except Exception:
+            if kind is None:  # do not hide an error that is already on its way
+                raise

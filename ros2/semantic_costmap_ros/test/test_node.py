@@ -11,6 +11,8 @@ from nav_msgs.msg import OccupancyGrid
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile
+from semantic_costmap_ros.convert import OCCUPANCY, matrix
+from semantic_costmap_ros.node import CostmapNode
 from sensor_msgs.msg import CameraInfo, Image, PointCloud2
 from sensor_msgs_py.point_cloud2 import create_cloud_xyz32
 from std_msgs.msg import Bool, Header
@@ -18,9 +20,8 @@ from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 
 from costmap.mapping import Grid
 from costmap.pipeline import Camera, Pipeline
+from costmap.projection import CORE_TO_OPTICAL
 from costmap.slot import EMPTY
-from semantic_costmap_ros.convert import CORE_TO_OPTICAL, OCCUPANCY, matrix
-from semantic_costmap_ros.node import CostmapNode
 
 
 def transform(parent, child, xyz, quaternion, stamp=None):
@@ -60,7 +61,7 @@ def test_no_calibration_means_no_map_and_not_fresh(ros):
     finally:
         node.close()  # waits for the worker to finish the frame
     assert node.error is None
-    assert node.ages == []
+    assert node.maps == 0 and not node.ages
     assert not node.watchdog.fresh()
 
 
@@ -77,7 +78,8 @@ def test_map_matches_the_core_and_goes_stale(ros):
     latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
     sender.create_subscription(OccupancyGrid, "/semantic_costmap/costmap", maps.append, latched)
     sender.create_subscription(Bool, "/semantic_costmap/fresh", lambda m: fresh.append(m.data), latched)
-    images, infos = sender.create_publisher(Image, "image", 5), sender.create_publisher(CameraInfo, "camera_info", 5)
+    images = sender.create_publisher(Image, "image", 5)
+    infos = sender.create_publisher(CameraInfo, "camera_info", 5)
     clouds = sender.create_publisher(PointCloud2, "points", 5)
     fixed, moving = StaticTransformBroadcaster(sender), TransformBroadcaster(sender)
     half = np.sqrt(0.5)
@@ -120,7 +122,8 @@ def test_map_matches_the_core_and_goes_stale(ros):
             info = CameraInfo(height=240, width=340, k=intrinsics.ravel())
             infos.publish(info)
             spin_until(lambda: node.info is not None)
-            image = Image(height=240, width=340, encoding="bgr8", step=1020, data=picture[:, :, ::-1].tobytes())
+            image = Image(height=240, width=340, encoding="bgr8", step=1020,
+                          data=picture[:, :, ::-1].tobytes())
             image.header = Header(stamp=stamp, frame_id="camera")
             clouds.publish(create_cloud_xyz32(Header(stamp=scanned, frame_id="lidar"), turned))
             images.publish(image)

@@ -11,9 +11,7 @@ from PIL import Image
 from torch.utils.data import Dataset, WeightedRandomSampler
 
 from costmap.classes import class_table
-
-MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+from costmap.pipeline import MEAN, STD
 
 
 def augment(image, mask):

@@ -1,8 +1,7 @@
 import numpy as np
 import pytest
 
-pytest.importorskip("torch")
-from training.evaluate import map_scores  # noqa: E402
+from training.evaluate import map_scores
 
 
 def test_map_scores_known_answer():

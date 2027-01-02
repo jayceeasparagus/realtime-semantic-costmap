@@ -6,16 +6,15 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
 
-torch = pytest.importorskip("torch")
+from costmap.classes import GROUPS, IGNORED, class_table
+from costmap.models import MODELS, UNet
+from tools.prepare_a2d2 import png
+from training.data import Frames, scene_sampler
+from training.metrics import count_matches, loss_function, scores_from
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
-from costmap.classes import GROUPS, IGNORED, class_table  # noqa: E402
-from costmap.models import MODELS, UNet  # noqa: E402
-from prepare_a2d2 import png  # noqa: E402
-from training.data import Frames, scene_sampler  # noqa: E402
-from training.metrics import count_matches, loss_function, scores_from  # noqa: E402
-
 NAMES = [n for names in GROUPS.values() for n in names] + sorted(IGNORED)
 
 
@@ -98,10 +97,10 @@ def test_loss_prefers_right_answer_and_skips_ignored():
         loss_function(other, target, weights).item(), abs=1e-5)
 
 
-@pytest.mark.parametrize("name", ["unet8", "small"])
+@pytest.mark.parametrize("name", ["unet16", "small"])
 def test_training_runs_end_to_end(data, tmp_path, name):
     out = tmp_path / "out"
-    subprocess.run([sys.executable, str(ROOT / "training/train.py"), "--data", str(data), "--model",
-                    name, "--out", str(out), "--epochs", "1", "--frames-per-epoch", "2",
-                    "--validate-every", "6", "--batch", "2", "--workers", "0"], check=True)
+    subprocess.run([sys.executable, "-m", "training.train", "--data", str(data), "--model", name,
+                    "--out", str(out), "--epochs", "1", "--frames-per-epoch", "2",
+                    "--validate-every", "6", "--batch", "2", "--workers", "0"], check=True, cwd=ROOT)
     assert (out / f"{name}_best.pt").exists()

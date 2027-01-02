@@ -3,8 +3,8 @@
   <name>semantic_costmap_ros</name>
   <version>0.1.0</version>
   <description>ROS 2 node around the semantic costmap core</description>
-  <maintainer email="noreply@example.com">Jayce Spurgiasz</maintainer>
-  <license>TODO: no license chosen yet</license>
+  <maintainer email="118419528+jayceeasparagus@users.noreply.github.com">Jayce Spurgiasz</maintainer>
+  <license>MIT</license>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>message_filters</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
